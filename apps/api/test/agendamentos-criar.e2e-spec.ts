@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Modalidade, Prisma, StatusAgendamento, TipoAtendimento } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { STATUS_QUE_LIBERAM_SLOT } from '../src/agendamentos/ocupacao-slot';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { criarAppE2E, USUARIO_E2E } from './app-e2e';
 
@@ -38,12 +39,13 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
     fim: string,
     duracaoSlotMin = 30,
     modalidade: Modalidade = Modalidade.PRESENCIAL,
+    profissionalId: string = randomUUID(),
+    servicoId: string = SERVICO_ID,
   ): Promise<{ profissionalId: string; slots: Record<string, SlotCriado> }> {
-    const profissionalId = randomUUID();
     profissionaisCriados.push(profissionalId);
     const resposta = await request(app.getHttpServer())
       .post('/api/v1/disponibilidades')
-      .send({ profissionalId, clinicaId: CLINICA_ID, servicoId: SERVICO_ID, data, inicio, fim, modalidade, duracaoSlotMin })
+      .send({ profissionalId, clinicaId: CLINICA_ID, servicoId, data, inicio, fim, modalidade, duracaoSlotMin })
       .expect(201);
     const slots: Record<string, SlotCriado> = {};
     for (const slot of resposta.body.slots as SlotCriado[]) {
@@ -53,6 +55,30 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
       slots[hora] = slot;
     }
     return { profissionalId, slots };
+  }
+
+  /** Grava um agendamento direto no banco, sem passar pela regra do service (estado arbitrário ou encaixe). */
+  async function inserirAgendamento(dados: {
+    slotId: string | null;
+    pacienteId: string;
+    profissionalId: string;
+    inicio: string;
+    fim: string;
+    status?: StatusAgendamento;
+  }): Promise<string> {
+    if (!profissionaisCriados.includes(dados.profissionalId)) profissionaisCriados.push(dados.profissionalId);
+    const { id } = await prisma.agendamento.create({
+      data: {
+        ...dados,
+        inicio: new Date(dados.inicio),
+        fim: new Date(dados.fim),
+        servicoId: SERVICO_ID,
+        clinicaId: CLINICA_ID,
+        tipoAtendimento: TipoAtendimento.CONSULTA,
+        modalidade: Modalidade.PRESENCIAL,
+      },
+    });
+    return id;
   }
 
   function agendar(corpo: Record<string, unknown>) {
@@ -73,7 +99,7 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
   });
 
   describe('Cenário: agendamento em horário livre', () => {
-    const DATA = '2032-10-06';
+    const DATA = '2033-03-06';
     let ana: Awaited<ReturnType<typeof criarAgenda>>;
 
     beforeAll(async () => {
@@ -169,7 +195,7 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
   });
 
   describe('Cenário: falha — horário já ocupado (conflito de agenda)', () => {
-    const DATA = '2032-10-07';
+    const DATA = '2033-03-07';
     let ana: Awaited<ReturnType<typeof criarAgenda>>;
 
     beforeAll(async () => {
@@ -220,13 +246,13 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
   });
 
   describe('Cenário: falha — paciente já agendado no mesmo horário com outro profissional', () => {
-    const DATA = '2032-10-08';
+    const DATA = '2033-03-08';
     let ana: Awaited<ReturnType<typeof criarAgenda>>;
     let paulo: Awaited<ReturnType<typeof criarAgenda>>;
     let agendamentoComPaulo: string;
 
     beforeAll(async () => {
-      ana = await criarAgenda(DATA, '08:00', '11:00');
+      ana = await criarAgenda(DATA, '08:00', '12:00');
       paulo = await criarAgenda(DATA, '09:00', '10:00', 60);
       const resposta = await agendar({
         slotId: paulo.slots['09:00'].id,
@@ -246,7 +272,7 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
       expect(resposta.body).toMatchObject({
         status: 409,
         code: 'CONFLITO_PACIENTE',
-        detail: 'O paciente já tem agendamento em 08/10/2032, das 09:00 às 10:00.',
+        detail: 'O paciente já tem agendamento em 08/03/2033, das 09:00 às 10:00.',
         agendamentoConflitante: {
           id: agendamentoComPaulo,
           status: StatusAgendamento.AGENDADO,
@@ -265,6 +291,57 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
       }).expect(409);
 
       expect(resposta.body.code).toBe('CONFLITO_PACIENTE');
+    });
+
+    it('permite horário encostado antes (08:30–09:00, termina quando o outro começa)', async () => {
+      await agendar({
+        slotId: ana.slots['08:30'].id,
+        pacienteId: PAC_CARLOS_ID,
+        tipoAtendimento: TipoAtendimento.AVALIACAO,
+      }).expect(201);
+    });
+
+    it('bloqueia horário novo que contém o existente (60 min sobre um de 30)', async () => {
+      await agendar({ slotId: ana.slots['10:30'].id, pacienteId: PAC_LUANA_ID, tipoAtendimento: TipoAtendimento.CONSULTA }).expect(201);
+      const rui = await criarAgenda(DATA, '10:00', '11:00', 60);
+
+      const resposta = await agendar({
+        slotId: rui.slots['10:00'].id,
+        pacienteId: PAC_LUANA_ID,
+        tipoAtendimento: TipoAtendimento.CONSULTA,
+      }).expect(409);
+
+      expect(resposta.body.code).toBe('CONFLITO_PACIENTE');
+      expect(resposta.body.agendamentoConflitante.inicio).toBe(isoEmRecife(DATA, '10:30'));
+    });
+
+    it('bloqueia conflito com encaixe do paciente (agendamento sem slot)', async () => {
+      const encaixe = await inserirAgendamento({
+        slotId: null,
+        pacienteId: PAC_MARIA_ID,
+        profissionalId: randomUUID(),
+        inicio: isoEmRecife(DATA, '11:00'),
+        fim: isoEmRecife(DATA, '11:30'),
+      });
+
+      const resposta = await agendar({
+        slotId: ana.slots['11:00'].id,
+        pacienteId: PAC_MARIA_ID,
+        tipoAtendimento: TipoAtendimento.CONSULTA,
+      }).expect(409);
+
+      expect(resposta.body.code).toBe('CONFLITO_PACIENTE');
+      expect(resposta.body.agendamentoConflitante.id).toBe(encaixe);
+    });
+
+    it('com os dois conflitos ao mesmo tempo, responde HORARIO_INDISPONIVEL (o slot é checado primeiro)', async () => {
+      const resposta = await agendar({
+        slotId: paulo.slots['09:00'].id,
+        pacienteId: PAC_CARLOS_ID,
+        tipoAtendimento: TipoAtendimento.CONSULTA,
+      }).expect(409);
+
+      expect(resposta.body.code).toBe('HORARIO_INDISPONIVEL');
     });
 
     it('permite horário encostado (10:00, logo depois do fim do outro)', async () => {
@@ -286,8 +363,44 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
     });
   });
 
+  describe('sugestões de próximos horários livres', () => {
+    const DATA = '2033-03-15';
+    const OUTRO_SERVICO_ID = randomUUID();
+    let ana: Awaited<ReturnType<typeof criarAgenda>>;
+
+    beforeAll(async () => {
+      ana = await criarAgenda(DATA, '08:00', '11:30');
+      await criarAgenda(DATA, '11:30', '12:30', 30, Modalidade.PRESENCIAL, ana.profissionalId, OUTRO_SERVICO_ID);
+      await criarAgenda(DATA, '08:00', '12:30');
+      await agendar({ slotId: ana.slots['08:30'].id, pacienteId: PAC_LUANA_ID, tipoAtendimento: TipoAtendimento.CONSULTA }).expect(201);
+      await agendar({ slotId: ana.slots['11:00'].id, pacienteId: PAC_MARIA_ID, tipoAtendimento: TipoAtendimento.CONSULTA }).expect(201);
+    });
+
+    it('traz no máximo 3 (há 4 livres depois), em ordem, só depois do horário escolhido', async () => {
+      const resposta = await agendar({
+        slotId: ana.slots['08:30'].id,
+        pacienteId: PAC_CARLOS_ID,
+        tipoAtendimento: TipoAtendimento.CONSULTA,
+      }).expect(409);
+
+      expect(resposta.body.proximosHorariosLivres.map((h: { slotId: string }) => h.slotId)).toEqual(
+        ['09:00', '09:30', '10:00'].map((hora) => ana.slots[hora].id),
+      );
+    });
+
+    it('não sugere slot de outro serviço do mesmo profissional nem de outro profissional', async () => {
+      const resposta = await agendar({
+        slotId: ana.slots['11:00'].id,
+        pacienteId: PAC_CARLOS_ID,
+        tipoAtendimento: TipoAtendimento.CONSULTA,
+      }).expect(409);
+
+      expect(resposta.body.proximosHorariosLivres).toEqual([]);
+    });
+  });
+
   describe('validação', () => {
-    const DATA = '2032-10-09';
+    const DATA = '2033-03-09';
     let ana: Awaited<ReturnType<typeof criarAgenda>>;
 
     beforeAll(async () => {
@@ -300,10 +413,29 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
       ['pacienteId que não é UUID', { pacienteId: 'carlos', tipoAtendimento: TipoAtendimento.CONSULTA }, 'pacienteId'],
       ['campo que não existe no contrato', { pacienteId: PAC_CARLOS_ID, tipoAtendimento: TipoAtendimento.CONSULTA, status: 'CONFIRMADO' }, 'property'],
       ['motivo longo demais', { pacienteId: PAC_CARLOS_ID, tipoAtendimento: TipoAtendimento.CONSULTA, motivo: 'x'.repeat(501) }, 'motivo'],
+      ['origemDemanda longa demais', { pacienteId: PAC_CARLOS_ID, tipoAtendimento: TipoAtendimento.CONSULTA, origemDemanda: 'x'.repeat(501) }, 'origemDemanda'],
+      ['sem pacienteId', { tipoAtendimento: TipoAtendimento.CONSULTA }, 'pacienteId'],
     ])('400 para %s', async (_caso, corpo, campo) => {
       const resposta = await agendar({ slotId: ana.slots['08:00'].id, ...corpo }).expect(400);
       expect(resposta.body.code).toBe('VALIDATION_ERROR');
       expect(Object.keys(resposta.body.errors)).toContain(campo);
+    });
+
+    it('400 sem slotId', async () => {
+      const resposta = await agendar({ pacienteId: PAC_CARLOS_ID, tipoAtendimento: TipoAtendimento.CONSULTA }).expect(400);
+      expect(Object.keys(resposta.body.errors)).toContain('slotId');
+    });
+
+    it('aceita motivo e origemDemanda com 500 caracteres', async () => {
+      const resposta = await agendar({
+        slotId: ana.slots['08:30'].id,
+        pacienteId: PAC_LUANA_ID,
+        tipoAtendimento: TipoAtendimento.CONSULTA,
+        motivo: 'm'.repeat(500),
+        origemDemanda: 'o'.repeat(500),
+      }).expect(201);
+      expect(resposta.body.motivo).toHaveLength(500);
+      expect(resposta.body.origemDemanda).toHaveLength(500);
     });
 
     it('400 para slotId que não é UUID', async () => {
@@ -327,7 +459,7 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
     const TENTATIVAS = 10;
 
     it('10 pedidos simultâneos no mesmo slot: um 201 e o resto 409, sem 500', async () => {
-      const agenda = await criarAgenda('2032-10-12', '08:00', '08:30');
+      const agenda = await criarAgenda('2033-03-12', '08:00', '08:30');
       const slotId = agenda.slots['08:00'].id;
 
       const respostas = await Promise.all(
@@ -338,6 +470,9 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
 
       const status = respostas.map((r) => r.status).sort();
       expect(status).toEqual([201, ...Array(TENTATIVAS - 1).fill(409)]);
+      for (const resposta of respostas.filter((r) => r.status === 409)) {
+        expect(resposta.body.code).toBe('HORARIO_INDISPONIVEL');
+      }
       const ativos = await prisma.agendamento.count({
         where: { slotId, status: { notIn: [StatusAgendamento.CANCELADO, StatusAgendamento.REMARCADO] } },
       });
@@ -345,7 +480,7 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
     });
 
     it('10 pedidos simultâneos do mesmo paciente no mesmo horário com profissionais diferentes: só um entra', async () => {
-      const agendas = await Promise.all(Array.from({ length: TENTATIVAS }, () => criarAgenda('2032-10-13', '08:00', '08:30')));
+      const agendas = await Promise.all(Array.from({ length: TENTATIVAS }, () => criarAgenda('2033-03-13', '08:00', '08:30')));
 
       const respostas = await Promise.all(
         agendas.map((agenda) =>
@@ -361,9 +496,56 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
     });
   });
 
+  describe('estados que liberam ou seguram o horário', () => {
+    const TODOS = Object.values(StatusAgendamento);
+
+    it.each(TODOS.map((status, i) => [status, i] as const))(
+      'agendamento %s no slot e do paciente: só CANCELADO e REMARCADO liberam',
+      async (status, i) => {
+        const data = `2033-04-${String(10 + i).padStart(2, '0')}`;
+        const ana = await criarAgenda(data, '08:00', '08:30');
+        const paulo = await criarAgenda(data, '08:00', '08:30');
+        const slot = ana.slots['08:00'];
+        await inserirAgendamento({
+          slotId: slot.id,
+          pacienteId: PAC_MARIA_ID,
+          profissionalId: ana.profissionalId,
+          inicio: slot.inicio,
+          fim: slot.fim,
+          status,
+        });
+        const libera = STATUS_QUE_LIBERAM_SLOT.includes(status);
+
+        const noSlot = await agendar({ slotId: slot.id, pacienteId: PAC_CARLOS_ID, tipoAtendimento: TipoAtendimento.CONSULTA });
+        expect(noSlot.status).toBe(libera ? 201 : 409);
+        if (!libera) expect(noSlot.body.code).toBe('HORARIO_INDISPONIVEL');
+
+        const doPaciente = await agendar({
+          slotId: paulo.slots['08:00'].id,
+          pacienteId: PAC_MARIA_ID,
+          tipoAtendimento: TipoAtendimento.CONSULTA,
+        });
+        expect(doPaciente.status).toBe(libera ? 201 : 409);
+        if (!libera) expect(doPaciente.body.code).toBe('CONFLITO_PACIENTE');
+      },
+    );
+
+    it('STATUS_QUE_LIBERAM_SLOT é exatamente CANCELADO e REMARCADO', () => {
+      expect([...STATUS_QUE_LIBERAM_SLOT].sort()).toEqual([StatusAgendamento.CANCELADO, StatusAgendamento.REMARCADO]);
+    });
+  });
+
   describe('índice único parcial do slot (migration 20261126)', () => {
+    it('o predicado do índice no banco tem exatamente os estados de STATUS_QUE_LIBERAM_SLOT', async () => {
+      const [indice] = await prisma.$queryRaw<{ indexdef: string }[]>`
+        SELECT indexdef FROM pg_indexes WHERE indexname = 'agendamentos_slot_ocupado_uma_vez'`;
+      expect(indice.indexdef).toMatch(/CREATE UNIQUE INDEX .* ON public\.agendamentos USING btree \(slot_id\) WHERE/);
+      const estadosNoPredicado = [...indice.indexdef.matchAll(/'([A-Z_]+)'/g)].map((m) => m[1]).sort();
+      expect(estadosNoPredicado).toEqual([...STATUS_QUE_LIBERAM_SLOT].sort());
+    });
+
     it('o banco recusa um segundo agendamento ativo no mesmo slot, mesmo sem passar pelo service', async () => {
-      const agenda = await criarAgenda('2032-10-14', '08:00', '08:30');
+      const agenda = await criarAgenda('2033-03-14', '08:00', '08:30');
       const slot = agenda.slots['08:00'];
       await agendar({ slotId: slot.id, pacienteId: PAC_CARLOS_ID, tipoAtendimento: TipoAtendimento.CONSULTA }).expect(201);
 

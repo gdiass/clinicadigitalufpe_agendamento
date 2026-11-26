@@ -116,6 +116,31 @@ describe('ProblemDetailsFilter', () => {
     });
   });
 
+  it('não deixa extensions trocar code, type nem errors', () => {
+    const { host, jsonMock } = createMockHost('/api/v1/agendamentos');
+    const exception = new BadRequestException({
+      message: 'Inválido.',
+      errors: { slotId: ['Horário não encontrado na agenda.'] },
+      extensions: { code: 'OUTRO', type: 'x', errors: { forjado: ['sim'] }, title: 'forjado' },
+    });
+
+    filter.catch(exception, host);
+
+    expect(jsonMock.mock.calls[0][0]).toMatchObject({
+      code: 'BAD_REQUEST',
+      type: 'https://appstart.example/problems/bad-request',
+      title: 'Requisição inválida',
+      errors: { slotId: ['Horário não encontrado na agenda.'] },
+    });
+  });
+
+  it.each([null, 'texto'])('ignora extensions = %s', (extensions) => {
+    const { host, jsonMock } = createMockHost();
+    filter.catch(new ConflictException({ message: 'Conflito.', extensions }), host);
+
+    expect(jsonMock.mock.calls[0][0]).toMatchObject({ status: 409, detail: 'Conflito.' });
+  });
+
   it('ignora extensions que não é objeto', () => {
     const { host, jsonMock } = createMockHost();
     filter.catch(new ConflictException({ message: 'Conflito.', extensions: ['a'] }), host);
