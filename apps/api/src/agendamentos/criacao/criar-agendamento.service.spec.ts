@@ -261,13 +261,28 @@ describe('CriarAgendamentoService', () => {
 
   it('converte a violação do índice único do slot em HORARIO_INDISPONIVEL', async () => {
     prisma.agendamento.create.mockRejectedValue(
-      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'test' }),
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+        meta: { modelName: 'Agendamento', target: ['slot_id'] },
+      }),
     );
 
     const erro = await capturar(service.criar(DTO, RESPONSAVEL_ID));
 
     expect(erro).toBeInstanceOf(ConflictException);
     expect(erro.getResponse().code).toBe(CODIGO_HORARIO_INDISPONIVEL);
+  });
+
+  it('repassa P2002 de outro unique sem mascarar como horário indisponível', async () => {
+    const outroUnique = new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
+      code: 'P2002',
+      clientVersion: 'test',
+      meta: { target: ['paciente_id'] },
+    });
+    prisma.agendamento.create.mockRejectedValue(outroUnique);
+
+    await expect(service.criar(DTO, RESPONSAVEL_ID)).rejects.toBe(outroUnique);
   });
 
   it('repassa outros erros do banco sem mascarar como conflito', async () => {
@@ -279,12 +294,23 @@ describe('CriarAgendamentoService', () => {
 });
 
 describe('ehSlotJaOcupadoNoBanco', () => {
-  it('reconhece só o P2002', () => {
-    const p2002 = new Prisma.PrismaClientKnownRequestError('x', { code: 'P2002', clientVersion: 'test' });
-    const p2003 = new Prisma.PrismaClientKnownRequestError('x', { code: 'P2003', clientVersion: 'test' });
-    expect(ehSlotJaOcupadoNoBanco(p2002)).toBe(true);
-    expect(ehSlotJaOcupadoNoBanco(p2003)).toBe(false);
-    expect(ehSlotJaOcupadoNoBanco(new Error('P2002'))).toBe(false);
+  function erroPrisma(code: string, target?: unknown) {
+    return new Prisma.PrismaClientKnownRequestError('x', {
+      code,
+      clientVersion: 'test',
+      ...(target === undefined ? {} : { meta: { target } }),
+    });
+  }
+
+  it.each([
+    ['P2002 no slot_id (formato do Prisma 5)', erroPrisma('P2002', ['slot_id']), true],
+    ['P2002 com o nome do índice', erroPrisma('P2002', 'agendamentos_slot_ocupado_uma_vez'), true],
+    ['P2002 em outra coluna', erroPrisma('P2002', ['paciente_id']), false],
+    ['P2002 sem alvo', erroPrisma('P2002'), false],
+    ['outro erro do Prisma', erroPrisma('P2003', ['slot_id']), false],
+    ['erro comum', new Error('P2002'), false],
+  ])('%s', (_caso, erro, esperado) => {
+    expect(ehSlotJaOcupadoNoBanco(erro)).toBe(esperado);
   });
 });
 

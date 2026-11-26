@@ -61,9 +61,15 @@ export function conflitoDoPaciente(agendamentoConflitante: AgendamentoConflitant
   });
 }
 
-/** Diz se o erro é o índice único que impede dois agendamentos ativos no mesmo slot. */
+/**
+ * Diz se o erro é o índice único que impede dois agendamentos ativos no mesmo slot
+ * (P2002 com alvo `slot_id`). Outro unique que venha a existir em agendamentos não vira
+ * "Horário indisponível".
+ */
 export function ehSlotJaOcupadoNoBanco(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') return false;
+  const alvo = error.meta?.target;
+  return Array.isArray(alvo) ? alvo.includes('slot_id') : alvo === 'agendamentos_slot_ocupado_uma_vez';
 }
 
 /**
