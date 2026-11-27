@@ -118,6 +118,16 @@ describe('T07 — Registrar falta (US-07)', () => {
     expect(botao).toHaveAccessibleDescription('Disponível a partir das 09:00.');
   });
 
+  it('mostra a data junto da hora quando o agendamento é de outro dia', async () => {
+    vi.setSystemTime(new Date('2026-10-05T15:00:00.000-03:00'));
+    comStatus('CONFIRMADO');
+    renderizar();
+
+    const botao = await botaoRegistrarFalta();
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAccessibleDescription('Disponível a partir de 06/10/2026, às 09:00.');
+  });
+
   it('libera sozinho quando o horário chega, sem recarregar a tela', async () => {
     vi.useRealTimers();
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });

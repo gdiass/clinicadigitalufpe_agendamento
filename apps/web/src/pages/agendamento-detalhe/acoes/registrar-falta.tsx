@@ -4,7 +4,7 @@ import { UserX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { registrarFaltaControllerRegistrar } from '@/lib/api-client';
 import type { AgendamentoDto, StatusAgendamento } from '@/lib/api-client/models';
-import { formatarHora, mensagemDoErro, nomePaciente } from '../formatacao';
+import { ehHojeNaClinica, formatarDataCurta, formatarHora, mensagemDoErro, nomePaciente } from '../formatacao';
 import { useAgora } from '../use-agora';
 import type { AcaoDoDetalheProps } from './index';
 import { JanelaAcao } from './janela-acao';
@@ -29,6 +29,13 @@ export const MOTIVOS_DE_FALTA = [
 
 export function liberacaoDaFalta(inicio: string): Date {
   return new Date(new Date(inicio).getTime() + TOLERANCIA_ATRASO_MIN * 60 * 1000);
+}
+
+/** "a partir das 09:00" no dia de hoje; "a partir de 07/10/2026, às 09:00" em outro dia. */
+export function textoDaLiberacao(liberaEm: Date, agora: Date): string {
+  const iso = liberaEm.toISOString();
+  if (ehHojeNaClinica(iso, agora)) return `Disponível a partir das ${formatarHora(iso)}.`;
+  return `Disponível a partir de ${formatarDataCurta(iso)}, às ${formatarHora(iso)}.`;
 }
 
 function JanelaRegistrarFalta({
@@ -148,7 +155,7 @@ export function RegistrarFaltaAcao({ agendamento, onConcluida, onErro }: AcaoDoD
       </Button>
       {!liberada && (
         <p id={motivoId} className="acao-t05-dica">
-          Disponível a partir das {formatarHora(liberaEm.toISOString())}.
+          {textoDaLiberacao(liberaEm, agora)}
         </p>
       )}
       {janelaAberta && (

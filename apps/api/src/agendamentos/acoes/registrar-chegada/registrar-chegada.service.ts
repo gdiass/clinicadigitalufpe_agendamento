@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { StatusAgendamento } from '@prisma/client';
+import { diaEmRecife } from '../../../disponibilidades/horario';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { paraAgendamentoDto } from '../../agendamento-detalhe';
 import { AgendamentoEstadoService, TRANSICOES_PERMITIDAS } from '../../agendamento-estado.service';
@@ -23,18 +24,6 @@ const MENSAGENS_DE_BLOQUEIO: Partial<Record<StatusAgendamento, string>> = {
   [StatusAgendamento.EM_ATENDIMENTO]: 'A chegada deste agendamento já foi registrada.',
   [StatusAgendamento.REALIZADO]: 'A chegada deste agendamento já foi registrada.',
 };
-
-/** Dia "AAAA-MM-DD" de um instante no fuso da clínica (America/Recife). */
-const FORMATO_DIA_RECIFE = new Intl.DateTimeFormat('en-CA', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  timeZone: 'America/Recife',
-});
-
-export function diaEmRecife(instante: Date): string {
-  return FORMATO_DIA_RECIFE.format(instante);
-}
 
 /** Mensagem do bloqueio para um estado que não aceita chegada. */
 export function mensagemChegadaNaoPermitida(status: StatusAgendamento): string {

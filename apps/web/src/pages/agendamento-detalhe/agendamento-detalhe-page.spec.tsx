@@ -142,4 +142,32 @@ describe('AgendamentoDetalhePage (T05)', () => {
       '/schedules/appointments/00000000-0000-4000-a000-000000000999',
     );
   });
+
+  it('não leva o feedback da ação para outro agendamento ao seguir o link do agendamento original', async () => {
+    const ORIGINAL = '00000000-0000-4000-a000-000000000999';
+    vi.mocked(agendamentosControllerObter).mockImplementation(async (idPedido: string) => ({
+      status: 200,
+      data:
+        idPedido === ORIGINAL
+          ? agendamentoDeTeste({ id: ORIGINAL, status: 'REMARCADO' })
+          : agendamentoDeTeste({ agendamentoOrigemId: ORIGINAL }),
+      headers: new Headers(),
+    }));
+    function AcaoFalsa({ agendamento, onConcluida }: AcaoDoDetalheProps) {
+      return (
+        <button type="button" onClick={() => onConcluida({ ...agendamento, status: 'CHEGOU' }, 'Chegada registrada às 08:50.')}>
+          Ação falsa
+        </button>
+      );
+    }
+    renderizar([{ id: 'falsa', Componente: AcaoFalsa }]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ação falsa' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Chegada registrada às 08:50.');
+
+    fireEvent.click(screen.getByRole('link', { name: 'agendamento original' }));
+
+    expect(await screen.findByLabelText('Estado: Remarcado')).toBeInTheDocument();
+    expect(screen.queryByText('Chegada registrada às 08:50.')).not.toBeInTheDocument();
+  });
 });

@@ -3,7 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Modalidade, StatusAgendamento, TipoAtendimento } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { diaEmRecife } from '../src/agendamentos/acoes/registrar-chegada/registrar-chegada.service';
+import { diaEmRecife } from '../src/disponibilidades/horario';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { criarAppE2E, USUARIO_E2E } from './app-e2e';
 
@@ -155,6 +155,10 @@ describe('Agendamentos (e2e) — POST /agendamentos/:id/chegada (US-05)', () => 
     const respostas = await Promise.all([registrarChegada(id), registrarChegada(id), registrarChegada(id)]);
 
     expect(respostas.map((r) => r.status).sort()).toEqual([200, 409, 409]);
+    // Quem perde a corrida recebe um 409 com code específico, e não o CONFLICT genérico.
+    for (const recusada of respostas.filter((r) => r.status === 409)) {
+      expect(recusada.body.code).toMatch(/^(CHEGADA_NAO_PERMITIDA|TRANSICAO_NAO_PERMITIDA|AGENDAMENTO_ALTERADO_POR_OUTRA_OPERACAO)$/);
+    }
     const chegadas = await prisma.historicoStatus.count({
       where: { agendamentoId: id, statusNovo: StatusAgendamento.CHEGOU },
     });

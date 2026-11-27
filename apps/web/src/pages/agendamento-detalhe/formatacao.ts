@@ -2,11 +2,16 @@ import type { StatusAgendamento } from '@/lib/api-client/models';
 
 const FUSO_DA_CLINICA = 'America/Recife';
 
-/** Nomes dos pacientes do seed, enquanto o Cadastro não expõe busca de paciente. */
+/**
+ * Nomes dos pacientes do seed e da agenda de demonstração (modo standalone), enquanto o
+ * Cadastro não expõe busca de paciente. Única fonte usada pela agenda, T05 e T08.
+ */
 const NOMES_PACIENTES_DEMO: Record<string, string> = {
   '00000000-0000-4000-a000-000000000020': 'Carlos Souza Teste',
   '00000000-0000-4000-a000-000000000021': 'Luana Teste Silva',
   '00000000-0000-4000-a000-000000000022': 'Maria Teste Oliveira',
+  'demo-paciente-maya': 'Maya Oliveira',
+  'demo-paciente-ana': 'Ana Paula Mendes',
 };
 
 export function nomePaciente(id: string): string {
@@ -24,6 +29,16 @@ export function formatarData(iso: string): string {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
+    year: 'numeric',
+    timeZone: FUSO_DA_CLINICA,
+  }).format(new Date(iso));
+}
+
+/** Data "DD/MM/AAAA" no fuso da clínica. */
+export function formatarDataCurta(iso: string): string {
+  return new Intl.DateTimeFormat('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
     year: 'numeric',
     timeZone: FUSO_DA_CLINICA,
   }).format(new Date(iso));

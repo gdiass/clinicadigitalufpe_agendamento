@@ -11,6 +11,7 @@ import {
 } from '@/lib/api-client';
 import type { AgendamentoDto } from '@/lib/api-client/models';
 import { ACOES_DO_DETALHE, type AcaoDoDetalhe } from './acoes';
+import { aplicarNaAgenda } from './cache-da-agenda';
 import './agendamento-detalhe-page.css';
 import {
   formatarData,
@@ -28,7 +29,8 @@ export function chaveDoAgendamento(id: string) {
   return ['agendamento', id] as const;
 }
 
-type Feedback = { tipo: 'success' | 'error'; mensagem: string } | null;
+/** O feedback guarda o id do agendamento a que se refere: ao navegar para outro, ele não aparece. */
+type Feedback = { agendamentoId: string; tipo: 'success' | 'error'; mensagem: string } | null;
 
 function Campo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
   return (
@@ -183,12 +185,12 @@ export function AgendamentoDetalhePage({ acoes = ACOES_DO_DETALHE }: { acoes?: A
 
   function aoConcluirAcao(atualizado: AgendamentoDto, mensagem: string) {
     queryClient.setQueryData(chaveDoAgendamento(atualizado.id), atualizado);
-    void queryClient.invalidateQueries({ queryKey: ['agenda'] });
-    setFeedback({ tipo: 'success', mensagem });
+    void aplicarNaAgenda(queryClient, atualizado);
+    setFeedback({ agendamentoId: atualizado.id, tipo: 'success', mensagem });
   }
 
   function aoFalharAcao(mensagem: string) {
-    setFeedback({ tipo: 'error', mensagem });
+    setFeedback({ agendamentoId: id, tipo: 'error', mensagem });
     // O bloqueio costuma vir de uma mudança feita em outra tela: recarrega para mostrar o estado real.
     void queryClient.invalidateQueries({ queryKey: chaveDoAgendamento(id) });
   }
@@ -245,11 +247,18 @@ export function AgendamentoDetalhePage({ acoes = ACOES_DO_DETALHE }: { acoes?: A
         </Badge>
       </header>
 
-      {feedback && (
+      {feedback?.agendamentoId === agendamento.id && (
         <ActionFeedback type={feedback.tipo} message={feedback.mensagem} onClose={() => setFeedback(null)} />
       )}
 
-      <AreaDeAcoes agendamento={agendamento} acoes={acoes} onConcluida={aoConcluirAcao} onErro={aoFalharAcao} />
+      {/* key: as ações (janela aberta, envio em andamento) não passam de um agendamento para outro. */}
+      <AreaDeAcoes
+        key={agendamento.id}
+        agendamento={agendamento}
+        acoes={acoes}
+        onConcluida={aoConcluirAcao}
+        onErro={aoFalharAcao}
+      />
 
       <div className="t05-colunas">
         <DadosDoAgendamento agendamento={agendamento} nomeProfissional={nomeProfissional} nomeServico={nomeServico} />

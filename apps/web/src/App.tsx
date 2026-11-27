@@ -1,9 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import {
-  QueryCache,
-  QueryClient,
-  QueryClientProvider,
-} from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/auth-context';
 import { ThemeProvider } from './context/theme-context';
 import { AuthLayout } from './components/layout/auth-layout';
@@ -16,36 +12,9 @@ import { EmailsPage } from './pages/emails-page';
 import { AgendamentoDetalhePage } from './pages/agendamento-detalhe/agendamento-detalhe-page';
 import { MeusAtendimentosPage } from './pages/meus-atendimentos/meus-atendimentos-page';
 import { MfeRouteSyncer } from './MfeRouteSyncer';
+import { criarQueryClient } from './lib/query-client';
 
-const queryClient = new QueryClient({
-  queryCache: new QueryCache({
-    onError: (error) => {
-      const status = (error as { status?: number })?.status;
-      
-      if (window.location.port === '5174') {
-        console.warn('A identidade deve ser fornecida pelo Shell em modo Standalone.');
-        return;
-      }
-
-      if (status === 401) {
-        const shellBaseUrl = import.meta.env.VITE_SHELL_BASE_URL ?? 'http://localhost:3000';
-        window.location.href = `${shellBaseUrl}/api/v1/auth/login?returnTo=${encodeURIComponent(
-          window.location.href,
-        )}`;
-      }
-    },
-  }),
-  defaultOptions: {
-    queries: {
-      retry: (failureCount, error) => {
-        const status = (error as { status?: number })?.status;
-        if (status === 401 || status === 403 || status === 404) return false;
-        return failureCount < 2;
-      },
-      refetchOnWindowFocus: false,
-    },
-  },
-});
+const queryClient = criarQueryClient();
 
 export function App() {
   return (

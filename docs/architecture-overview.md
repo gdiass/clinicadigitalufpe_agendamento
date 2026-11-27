@@ -204,6 +204,11 @@ A **agenda do dia** (`GET /api/v1/agenda`, `apps/api/src/agenda/`) junta as duas
 | `GET` | `/api/v1/cadastro/clinicas` | Shell (`ShellAuthGuard`) | `USER` | Lista as clínicas do Cadastro (filtros das telas da Agenda, DS-63) |    
 | `GET` | `/api/v1/agendamentos/:id` | Shell (`ShellAuthGuard`) | `USER` | Detalhe do agendamento: estado, horários, slot, participantes e histórico de status (DS-74) |
 | `GET` | `/api/v1/agenda` | Shell (`ShellAuthGuard`) | `USER` | Agenda do dia: horários livres e agendamentos com estado, por data, profissional e serviço (US-12, DS-13) |
+| `POST` | `/api/v1/agendamentos/:id/chegada` | Shell (`ShellAuthGuard`) | `USER` | Registra a chegada (`CHEGOU`), só no dia do agendamento em Recife (US-05, DS-25) |
+| `POST` | `/api/v1/agendamentos/:id/atendimento/inicio` | Shell (`ShellAuthGuard`) | `USER` | Inicia o atendimento (`CHEGOU` → `EM_ATENDIMENTO`) (US-06, DS-29) |
+| `POST` | `/api/v1/agendamentos/:id/atendimento/fim` | Shell (`ShellAuthGuard`) | `USER` | Encerra o atendimento (`EM_ATENDIMENTO` → `REALIZADO`) (US-06, DS-29) |
+| `POST` | `/api/v1/agendamentos/:id/falta` | Shell (`ShellAuthGuard`) | `USER` | Registra a falta (`FALTOU`), só sem chegada e depois do horário, motivo opcional (US-07, DS-33) |
+| `POST` | `/api/v1/agendamentos/:id/cancelamento` | Shell (`ShellAuthGuard`) | `USER` | Cancela com motivo e origem obrigatórios; o horário volta a ficar livre (US-08, DS-37) |
 | `GET` | `/api/v1/perfil/me` | Sessão | - | Consulta perfil de negócio do usuário na Agenda (RECEPCAO ou PROFISSIONAL) (DS-64) |
 
 ### 4.1. Ações sobre agendamento (convenção)
@@ -232,18 +237,18 @@ Regras para cada ação:
 1. O controller usa `@Controller('agendamentos')`, rota `:id/<acao>` com `ParseUUIDPipe`. O responsável vem de `@CurrentUser()` (usuário do Shell).
 2. O service valida a regra própria da ação e troca o estado **só** por `AgendamentoEstadoService.transicionar(id, novoStatus, usuario.id, observacao, campos)`. Nunca faz `update` de `status` direto. Os campos gravados junto com a troca (ex.: `chegadaEm`, `canceladoEm`) vão em `campos`. Só passam os listados em `CAMPOS_DA_TRANSICAO` (filtro em runtime, não só no tipo). Se a ação precisa de outro campo, acrescente-o nessa lista (e crie a migration se a coluna não existir).
 3. A resposta é `paraAgendamentoDto(await transicionar(...))`: o `transicionar` relê o agendamento com `INCLUDE_DETALHE` **dentro da transação**, então a resposta mostra exatamente o que a ação gravou, no mesmo formato do GET (não chame `obterPorId` depois, que leria fora da transação). A tela T05 só substitui o agendamento exibido.
-4. Erros: `400` validação, `404` agendamento inexistente e `409` transição não permitida ou alterada por outra operação (os dois últimos já saem do `transicionar`).
+4. Erros: `400` validação, `404` agendamento inexistente e `409` com `code` no ProblemDetails. O `transicionar` já devolve `TRANSICAO_NAO_PERMITIDA` (a RN08 não permite a troca) e `AGENDAMENTO_ALTERADO_POR_OUTRA_OPERACAO` (trava otimista: outra pessoa mexeu no agendamento ao mesmo tempo); a ação acrescenta os códigos da sua regra (ex.: `AGENDAMENTO_NAO_E_HOJE`). "Hoje" e horários são sempre no fuso da clínica: use `diaEmRecife`, `horaEmRecife` e `instanteEmRecife` de `disponibilidades/horario.ts`, sem repetir o fuso na ação.
 5. O MR acrescenta o seu controller e o seu service em `acoes/index.ts`, cataloga a rota na tabela acima e roda `pnpm api:generate`. Esses são os únicos pontos compartilhados e vão conflitar entre MRs paralelos: em `acoes/index.ts` e na tabela, mantenha as linhas dos dois lados; `openapi.json` e `apps/web/src/lib/api-client/` são gerados, então aceite a versão da `main` e rode `pnpm api:generate` de novo, sem editar na mão.
 
-Rotas sugeridas para as tasks já abertas:
+Rotas das ações (implementadas ou sugeridas para as tasks abertas):
 
 | Task | Pasta | Rota | Estado final |
 | :--- | :--- | :--- | :--- |
-| DS-41 | `confirmar/` | `POST /api/v1/agendamentos/:id/confirmar` | `CONFIRMADO` |
-| DS-25 | `chegada/` | `POST /api/v1/agendamentos/:id/chegada` | `CHEGOU` |
-| DS-29 | `atendimento/` | `POST /api/v1/agendamentos/:id/iniciar` e `.../encerrar` | `EM_ATENDIMENTO`, `REALIZADO` |
-| DS-33 | `falta/` | `POST /api/v1/agendamentos/:id/falta` | `FALTOU` |
-| DS-37 | `cancelar/` | `POST /api/v1/agendamentos/:id/cancelar` | `CANCELADO` |
+| DS-41 | `confirmar/` | `POST /api/v1/agendamentos/:id/confirmar` (sugerida) | `CONFIRMADO` |
+| DS-25 | `registrar-chegada/` | `POST /api/v1/agendamentos/:id/chegada` | `CHEGOU` |
+| DS-29 | `atendimento/` | `POST /api/v1/agendamentos/:id/atendimento/inicio` e `.../atendimento/fim` | `EM_ATENDIMENTO`, `REALIZADO` |
+| DS-33 | `registrar-falta/` | `POST /api/v1/agendamentos/:id/falta` | `FALTOU` |
+| DS-37 | `cancelar/` | `POST /api/v1/agendamentos/:id/cancelamento` | `CANCELADO` |
 | DS-57 | `vinculo/` | `PUT /api/v1/agendamentos/:id/vinculo` | sem troca de estado (não usa `transicionar`) |
 
 ---

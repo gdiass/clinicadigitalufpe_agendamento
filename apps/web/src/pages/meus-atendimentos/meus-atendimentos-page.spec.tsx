@@ -82,7 +82,9 @@ describe('MeusAtendimentosPage (T08, US-06)', () => {
     vi.mocked(atendimentoControllerEncerrar).mockReset();
   });
 
-  it('busca a agenda de hoje (Recife) só do profissional logado', async () => {
+  it('busca a agenda de hoje (Recife) só do profissional logado, mesmo perto da meia-noite', async () => {
+    // 22:30 em Recife já é 01:30 do dia 07 em UTC: um bug de fuso buscaria o dia errado.
+    vi.setSystemTime(new Date('2026-10-06T22:30:00.000-03:00'));
     agendaCom([]);
     renderizar();
 
@@ -140,6 +142,28 @@ describe('MeusAtendimentosPage (T08, US-06)', () => {
     expect(await screen.findByText('Atendimento encerrado às 09:40.')).toBeInTheDocument();
     expect(await screen.findByText('Realizado')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /atendimento/i })).not.toBeInTheDocument();
+  });
+
+  it('a linha muda para "Em atendimento" assim que a ação conclui, sem esperar o refetch', async () => {
+    agendaCom([horario('a1', CARLOS, 'CHEGOU', '09:00')]);
+    vi.mocked(atendimentoControllerIniciar).mockResolvedValue({
+      status: 200,
+      data: agendamentoDeTeste({ id: 'a1', status: 'EM_ATENDIMENTO', inicioAtendimentoEm: '2026-10-06T12:05:00.000Z' }),
+      headers: new Headers(),
+    });
+    renderizar();
+    const iniciar = await screen.findByRole('button', { name: /iniciar atendimento/i });
+
+    // O refetch da agenda não volta: a tela não pode depender dele.
+    vi.mocked(agendaControllerObter).mockReturnValue(new Promise(() => {}));
+    fireEvent.click(iniciar);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Atendimento iniciado às 09:05.');
+    const linha = linhaDe('Carlos Souza Teste');
+    expect(within(linha).getByText('Em atendimento')).toBeInTheDocument();
+    expect(within(linha).queryByRole('button', { name: /iniciar atendimento/i })).not.toBeInTheDocument();
+    expect(within(linha).getByRole('button', { name: /encerrar atendimento/i })).toBeEnabled();
+    expect(atendimentoControllerIniciar).toHaveBeenCalledTimes(1);
   });
 
   it('Cenário: falha — mostra a mensagem da API quando o backend bloqueia o início', async () => {

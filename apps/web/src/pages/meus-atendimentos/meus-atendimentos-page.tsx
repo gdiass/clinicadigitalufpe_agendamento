@@ -8,6 +8,7 @@ import { usePerfil } from '@/hooks/use-perfil';
 import { agendaControllerObter } from '@/lib/api-client';
 import type { AgendamentoDto, HorarioDaAgendaDto, StatusAgendamento } from '@/lib/api-client/models';
 import { chaveDoAgendamento } from '../agendamento-detalhe/agendamento-detalhe-page';
+import { aplicarNaAgenda } from '../agendamento-detalhe/cache-da-agenda';
 import {
   diaNaClinica,
   formatarData,
@@ -73,7 +74,8 @@ export function MeusAtendimentosPage() {
 
   function aoConcluir(atualizado: AgendamentoDto, mensagem: string) {
     queryClient.setQueryData(chaveDoAgendamento(atualizado.id), atualizado);
-    void queryClient.invalidateQueries({ queryKey: ['agenda'] });
+    // A linha troca de estado na hora (e o botão da ação some), sem esperar o refetch da agenda.
+    void aplicarNaAgenda(queryClient, atualizado);
     setFeedback({ tipo: 'success', mensagem });
   }
 

@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { StatusAgendamento } from '@prisma/client';
+import { horaEmRecife } from '../../../disponibilidades/horario';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { paraAgendamentoDto } from '../../agendamento-detalhe';
 import { AgendamentoEstadoService } from '../../agendamento-estado.service';
@@ -18,19 +19,13 @@ export const MENSAGEM_PACIENTE_CHEGOU = 'Paciente com chegada registrada não po
  */
 export const TOLERANCIA_ATRASO_MIN = 0;
 
-const FORMATO_HORA_RECIFE = new Intl.DateTimeFormat('pt-BR', {
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'America/Recife',
-});
-
 /** Instante a partir do qual a falta do agendamento pode ser registrada. */
 export function liberacaoDaFalta(inicio: Date): Date {
   return new Date(inicio.getTime() + TOLERANCIA_ATRASO_MIN * 60 * 1000);
 }
 
 export function mensagemAntesDoHorario(liberaEm: Date): string {
-  return `A falta só pode ser registrada a partir das ${FORMATO_HORA_RECIFE.format(liberaEm)}.`;
+  return `A falta só pode ser registrada a partir das ${horaEmRecife(liberaEm)}.`;
 }
 
 const STATUS_COM_CHEGADA: StatusAgendamento[] = [

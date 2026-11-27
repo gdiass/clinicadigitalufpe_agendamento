@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Modalidade, StatusAgendamento, TipoAtendimento } from '@prisma/client';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { diaEmRecife } from '../src/disponibilidades/horario';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { criarAppE2E, USUARIO_E2E } from './app-e2e';
 
@@ -88,9 +89,7 @@ describe('Agendamentos (e2e) — POST /agendamentos/:id/falta (US-07)', () => {
   it('a falta continua aparecendo na agenda do dia, com o estado FALTOU (não libera o horário)', async () => {
     const id = await criarAgendamento(StatusAgendamento.CONFIRMADO);
     await registrarFalta(id).expect(200);
-    const dia = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Recife' }).format(
-      (await prisma.agendamento.findUniqueOrThrow({ where: { id } })).inicio,
-    );
+    const dia = diaEmRecife((await prisma.agendamento.findUniqueOrThrow({ where: { id } })).inicio);
 
     const agenda = await request(app.getHttpServer()).get('/api/v1/agenda').query({ profissionalId, data: dia });
 
@@ -154,8 +153,7 @@ describe('Agendamentos (e2e) — POST /agendamentos/:id/falta (US-07)', () => {
         status: StatusAgendamento.CONFIRMADO,
       },
     });
-    const hojeEmRecife = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Recife' }).format(d);
-    if (hojeEmRecife(inicio) !== hojeEmRecife(new Date())) return; // virada do dia: cenário não se aplica
+    if (diaEmRecife(inicio) !== diaEmRecife(new Date())) return; // virada do dia: cenário não se aplica
 
     const [falta, chegada] = await Promise.all([
       registrarFalta(id),
@@ -163,6 +161,9 @@ describe('Agendamentos (e2e) — POST /agendamentos/:id/falta (US-07)', () => {
     ]);
 
     expect([falta.status, chegada.status].sort()).toEqual([200, 409]);
+    const recusada = falta.status === 409 ? falta : chegada;
+    expect(recusada.body.code).toBeDefined();
+    expect(recusada.body.code).not.toBe('CONFLICT');
     const final = await prisma.agendamento.findUniqueOrThrow({ where: { id } });
     expect([StatusAgendamento.FALTOU, StatusAgendamento.CHEGOU]).toContain(final.status);
     expect(await prisma.historicoStatus.count({ where: { agendamentoId: id } })).toBe(1);

@@ -61,6 +61,13 @@ export function somenteCamposPermitidos(campos: CamposDaTransicao): CamposDaTran
   return permitidos as CamposDaTransicao;
 }
 
+/** A RN08 não permite a troca pedida a partir do estado atual. */
+export const CODIGO_TRANSICAO_NAO_PERMITIDA = 'TRANSICAO_NAO_PERMITIDA';
+/** Outra operação mudou o agendamento entre a leitura e a gravação (trava otimista). */
+export const CODIGO_ALTERADO_POR_OUTRA_OPERACAO = 'AGENDAMENTO_ALTERADO_POR_OUTRA_OPERACAO';
+export const MENSAGEM_ALTERADO_POR_OUTRA_OPERACAO =
+  'O agendamento foi alterado por outra operação. Recarregue para ver o estado atual.';
+
 @Injectable()
 export class AgendamentoEstadoService {
   constructor(private readonly prisma: PrismaService) {}
@@ -87,9 +94,10 @@ export class AgendamentoEstadoService {
 
       const permitidos = TRANSICOES_PERMITIDAS[agendamento.status] || [];
       if (!permitidos.includes(novoStatus)) {
-        throw new ConflictException(
-          `Não é possível passar de ${agendamento.status} para ${novoStatus}.`,
-        );
+        throw new ConflictException({
+          message: `Não é possível passar de ${agendamento.status} para ${novoStatus}.`,
+          code: CODIGO_TRANSICAO_NAO_PERMITIDA,
+        });
       }
 
       const updateResult = await tx.agendamento.updateMany({
@@ -104,7 +112,10 @@ export class AgendamentoEstadoService {
       });
 
       if (updateResult.count === 0) {
-        throw new ConflictException('O agendamento foi alterado por outra operação.');
+        throw new ConflictException({
+          message: MENSAGEM_ALTERADO_POR_OUTRA_OPERACAO,
+          code: CODIGO_ALTERADO_POR_OUTRA_OPERACAO,
+        });
       }
 
       await tx.historicoStatus.create({

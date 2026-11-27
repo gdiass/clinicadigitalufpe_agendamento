@@ -1,13 +1,13 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Modalidade, StatusAgendamento, TipoAtendimento } from '@prisma/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { diaEmRecife } from '../../../disponibilidades/horario';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { AgendamentoDetalhado } from '../../agendamento-detalhe';
 import type { AgendamentoEstadoService } from '../../agendamento-estado.service';
 import {
   CODIGO_AGENDAMENTO_NAO_E_HOJE,
   CODIGO_CHEGADA_NAO_PERMITIDA,
-  diaEmRecife,
   MENSAGEM_NAO_E_HOJE,
   RegistrarChegadaService,
   STATUS_QUE_ACEITAM_CHEGADA,
