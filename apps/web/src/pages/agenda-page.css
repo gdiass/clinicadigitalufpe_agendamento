@@ -699,3 +699,60 @@
     flex: 1;
   }
 }
+
+/* Link do nome do paciente para a T05 (detalhe do agendamento). */
+.agenda-paciente-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.agenda-paciente-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Quem pediu o cancelamento (US-08), no modal de cancelamento da agenda. */
+.agenda-cancel-solicitante {
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.agenda-cancel-solicitante legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.agenda-cancel-solicitante legend em {
+  color: var(--muted, #6f7073);
+  font-weight: 400;
+}
+
+.agenda-cancel-solicitante-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.agenda-cancel-solicitante-opcoes label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line-strong, #b8b8be);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--heading, #331549);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.agenda-cancel-solicitante-opcoes label:has(input:checked) {
+  border-color: var(--brand-primary, #69139d);
+  background: var(--brand-subtle, #f5eff8);
+}
+
+.agenda-cancel-confirm:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}

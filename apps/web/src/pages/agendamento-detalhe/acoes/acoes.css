@@ -1,0 +1,182 @@
+/*
+ * Estilos das ações da T05 (chegada, falta) e da janela T07.
+ * Dentro do Shell só o CSS importado pelos componentes é carregado: o index.css do módulo,
+ * com as classes do Tailwind, vem pelo main.tsx, que o Shell não executa. Por isso o
+ * layout fica aqui, e não em classes utilitárias.
+ */
+
+.acao-t05 {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.acao-t05-botao {
+  height: 40px;
+  gap: 8px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.acao-t05-botao--falta {
+  border-color: var(--status-danger-line, #e4b2ad);
+  color: var(--status-danger, #b42318);
+}
+
+.acao-t05-dica {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted, #6f7073);
+}
+
+/* Janela de confirmação das ações (T07 falta, T06 cancelamento) */
+
+.janela-fundo {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 40%);
+}
+
+.janela-acao {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 448px;
+  border: 1px solid var(--line, #e9e9ec);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  padding: 24px;
+  box-shadow: 0 12px 32px rgb(51 21 73 / 18%);
+  color: var(--body, #58595b);
+}
+
+.janela-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.janela-titulo {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--heading, #331549);
+}
+
+.janela-texto {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted, #6f7073);
+}
+
+.janela-fechar {
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  padding: 4px;
+  color: var(--muted, #6f7073);
+  cursor: pointer;
+}
+
+.janela-fechar:hover {
+  background: var(--surface-muted, #f4f4f5);
+}
+
+.janela-campo {
+  display: block;
+  margin-top: 20px;
+}
+
+.janela-campo--descricao {
+  margin-top: 16px;
+}
+
+.janela-rotulo {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--heading, #331549);
+}
+
+.janela-select,
+.janela-textarea {
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid var(--line-strong, #b8b8be);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--heading, #331549);
+}
+
+.janela-select {
+  height: 44px;
+  padding: 0 12px;
+}
+
+.janela-textarea {
+  min-height: 80px;
+  padding: 12px;
+  resize: vertical;
+}
+
+.janela-erro {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--status-danger, #b42318);
+}
+
+.janela-acao-botoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.janela-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.janela-opcao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line-strong, #b8b8be);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 14px;
+  color: var(--heading, #331549);
+  cursor: pointer;
+}
+
+.janela-opcao:has(input:checked) {
+  border-color: var(--brand-primary, #69139d);
+  background: var(--brand-subtle, #f5eff8);
+}
+
+.janela-automatico {
+  margin: 16px 0 0;
+  font-size: 12px;
+  color: var(--muted, #6f7073);
+}
+
+.janela-fieldset {
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}

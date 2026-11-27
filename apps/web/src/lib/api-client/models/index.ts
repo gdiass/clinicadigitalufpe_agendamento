@@ -6,11 +6,13 @@
  * OpenAPI spec version: 1.0.0
  */
 
+export * from './acaoDeAtendimentoDto';
 export * from './agendaControllerObterParams';
 export * from './agendaDoDiaDto';
 export * from './agendamentoDaAgendaDto';
 export * from './agendamentoDto';
 export * from './authMeResponseDto';
+export * from './cancelarAgendamentoDto';
 export * from './clinicaDto';
 export * from './createDisponibilidadeDto';
 export * from './createTaskDto';
@@ -32,14 +34,17 @@ export * from './perfilDto';
 export * from './perfilDtoPerfil';
 export * from './problemDetailsDto';
 export * from './problemDetailsDtoErrors';
-export * from './referenciaCadastroDto';
 export * from './profissionalDto';
+export * from './referenciaCadastroDto';
+export * from './registrarChegadaDto';
+export * from './registrarFaltaDto';
 export * from './safeUserProfileDto';
 export * from './safeUserProfileDtoRole';
 export * from './servicoDto';
 export * from './setUserStatusDto';
 export * from './slotDoAgendamentoDto';
 export * from './slotDto';
+export * from './solicitanteCancelamento';
 export * from './statusAgendamento';
 export * from './taskDto';
 export * from './taskDtoDescription';

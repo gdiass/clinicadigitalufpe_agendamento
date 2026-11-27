@@ -498,6 +498,416 @@
         ]
       }
     },
+    "/api/v1/agendamentos/{id}/chegada": {
+      "post": {
+        "description": "Passa o agendamento para CHEGOU com a hora da chegada (agora) e registra a troca no histórico, com o usuário do Shell como responsável. Só vale no dia do agendamento (America/Recife) e a partir de AGENDADO ou CONFIRMADO.",
+        "operationId": "RegistrarChegadaController_registrar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarChegadaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Chegada registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendamentoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido ou observação inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agendamento não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AGENDAMENTO_NAO_E_HOJE: o agendamento é de outro dia. CHEGADA_NAO_PERMITIDA: o estado atual não aceita chegada (CANCELADO, FALTOU, REMARCADO ou chegada já registrada).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Registrar chegada do paciente (US-05)",
+        "tags": [
+          "agendamentos"
+        ]
+      }
+    },
+    "/api/v1/agendamentos/{id}/atendimento/inicio": {
+      "post": {
+        "description": "Passa o agendamento de CHEGOU para EM_ATENDIMENTO, grava o início do atendimento (agora) e registra a troca no histórico, com o usuário do Shell como responsável.",
+        "operationId": "AtendimentoController_iniciar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcaoDeAtendimentoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Atendimento iniciado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendamentoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido ou observação inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agendamento não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHEGADA_NAO_REGISTRADA: o paciente ainda não chegou. ATENDIMENTO_NAO_PERMITIDO: já iniciado, já encerrado, cancelado, falta ou remarcado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Iniciar atendimento (US-06)",
+        "tags": [
+          "agendamentos"
+        ]
+      }
+    },
+    "/api/v1/agendamentos/{id}/atendimento/fim": {
+      "post": {
+        "description": "Passa o agendamento de EM_ATENDIMENTO para REALIZADO, grava o fim do atendimento (agora) e registra a troca no histórico, com o usuário do Shell como responsável.",
+        "operationId": "AtendimentoController_encerrar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcaoDeAtendimentoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Atendimento encerrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendamentoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido ou observação inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agendamento não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ATENDIMENTO_NAO_INICIADO: o atendimento ainda não foi iniciado. ATENDIMENTO_NAO_PERMITIDO: já encerrado, cancelado, falta ou remarcado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Encerrar atendimento (US-06)",
+        "tags": [
+          "agendamentos"
+        ]
+      }
+    },
+    "/api/v1/agendamentos/{id}/falta": {
+      "post": {
+        "description": "Passa o agendamento para FALTOU e registra a troca no histórico, com o motivo (opcional) como observação e o usuário do Shell como responsável. Só vale a partir de AGENDADO ou CONFIRMADO (sem chegada) e depois do horário marcado.",
+        "operationId": "RegistrarFaltaController_registrar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrarFaltaDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Falta registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendamentoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido ou motivo inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agendamento não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CHEGADA_JA_REGISTRADA: o paciente já chegou. ANTES_DO_HORARIO: o horário marcado ainda não passou. FALTA_NAO_PERMITIDA: falta já registrada, agendamento cancelado ou remarcado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Registrar ausência do paciente (US-07)",
+        "tags": [
+          "agendamentos"
+        ]
+      }
+    },
+    "/api/v1/agendamentos/{id}/cancelamento": {
+      "post": {
+        "description": "Passa o agendamento para CANCELADO, grava data, motivo e o usuário do Shell que cancelou, e registra no histórico a origem (o paciente pediu, ou a recepção confirmou com ele) e o motivo. O horário volta a ficar livre; o registro não é apagado. Só vale a partir de AGENDADO ou CONFIRMADO.",
+        "operationId": "CancelarAgendamentoController_cancelar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelarAgendamentoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Agendamento cancelado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendamentoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id inválido, motivo ausente (\"Informe o motivo do cancelamento.\"), solicitante ausente ou inválido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agendamento não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CANCELAMENTO_NAO_PERMITIDO: realizado, em atendimento, paciente já chegou, já cancelado, falta ou remarcado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancelar agendamento (US-08)",
+        "tags": [
+          "agendamentos"
+        ]
+      }
+    },
     "/api/v1/agenda": {
       "get": {
         "description": "Horários livres e agendamentos do dia, com o estado de cada um, em ordem de início. Filtra por profissional e serviço; sem filtro, mostra todos os profissionais (visão da recepção na T01).",
@@ -1522,6 +1932,71 @@
           "historico",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "RegistrarChegadaDto": {
+        "type": "object",
+        "properties": {
+          "observacao": {
+            "type": "string",
+            "description": "Observação gravada no histórico junto com a chegada",
+            "example": "Chegou acompanhado",
+            "maxLength": 500
+          }
+        }
+      },
+      "AcaoDeAtendimentoDto": {
+        "type": "object",
+        "properties": {
+          "observacao": {
+            "type": "string",
+            "description": "Observação gravada no histórico junto com a troca de estado",
+            "example": "Atendimento sem intercorrências",
+            "maxLength": 500
+          }
+        }
+      },
+      "RegistrarFaltaDto": {
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "description": "Motivo da ausência, quando conhecido. Fica registrado no histórico do agendamento.",
+            "example": "Não informado",
+            "maxLength": 500
+          }
+        }
+      },
+      "SolicitanteCancelamento": {
+        "type": "string",
+        "enum": [
+          "PACIENTE",
+          "RECEPCAO"
+        ],
+        "description": "Origem do cancelamento: PACIENTE (o paciente pediu) ou RECEPCAO (a recepção confirmou com o paciente que ele não vai comparecer)"
+      },
+      "CancelarAgendamentoDto": {
+        "type": "object",
+        "properties": {
+          "motivo": {
+            "type": "string",
+            "description": "Motivo do cancelamento",
+            "example": "Paciente com viagem",
+            "maxLength": 500
+          },
+          "solicitante": {
+            "description": "Origem do cancelamento: PACIENTE (o paciente pediu) ou RECEPCAO (a recepção confirmou com o paciente que ele não vai comparecer)",
+            "example": "PACIENTE",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SolicitanteCancelamento"
+              }
+            ]
+          }
+        },
+        "required": [
+          "motivo",
+          "solicitante"
         ]
       },
       "AgendamentoDaAgendaDto": {

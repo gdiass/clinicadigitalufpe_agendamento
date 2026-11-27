@@ -13,6 +13,8 @@ import { NovoAgendamentoPage } from './pages/novo-agendamento-page';
 import { ConfirmacoesPage } from './pages/confirmacoes-page';
 import { PacientesPage } from './pages/pacientes-page';
 import { EmailsPage } from './pages/emails-page';
+import { AgendamentoDetalhePage } from './pages/agendamento-detalhe/agendamento-detalhe-page';
+import { MeusAtendimentosPage } from './pages/meus-atendimentos/meus-atendimentos-page';
 import { MfeRouteSyncer } from './MfeRouteSyncer';
 
 const queryClient = new QueryClient({
@@ -122,7 +124,31 @@ export function App() {
                     )
                   }
                 />
-                {/* [VALIDAR] A rota /schedules/meu-atendimento (atendimento clínico pelo profissional) ainda não existe no router e deve ser criada em task futura. */}
+                <Route
+                  path="/schedules/appointments/:id"
+                  element={
+                    window.location.port === '5174' ? (
+                      <AgendamentoDetalhePage />
+                    ) : (
+                      <ProtectedRoute requiredPerfil={['RECEPCAO', 'PROFISSIONAL']}>
+                        <AgendamentoDetalhePage />
+                      </ProtectedRoute>
+                    )
+                  }
+                />
+                {/* T08 — atendimento clínico pelo profissional (US-06). */}
+                <Route
+                  path="/schedules/meu-atendimento"
+                  element={
+                    window.location.port === '5174' ? (
+                      <MeusAtendimentosPage />
+                    ) : (
+                      <ProtectedRoute requiredPerfil="PROFISSIONAL">
+                        <MeusAtendimentosPage />
+                      </ProtectedRoute>
+                    )
+                  }
+                />
               </Route>
 
               <Route 

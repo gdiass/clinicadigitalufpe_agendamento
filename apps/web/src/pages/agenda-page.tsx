@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Plus, X } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { LoadingState, EmptyState } from '@/components/ui/state-feedback';
@@ -9,9 +9,19 @@ import { usePerfil } from '@/hooks/use-perfil';
 import {
   agendaControllerObter,
   cadastroControllerListarProfissionais,
+  cancelarAgendamentoControllerCancelar,
   cadastroControllerListarServicos,
 } from '@/lib/api-client';
-import type { HorarioDaAgendaDto, StatusAgendamento } from '@/lib/api-client/models';
+import type { HorarioDaAgendaDto, SolicitanteCancelamento, StatusAgendamento } from '@/lib/api-client/models';
+import { mensagemDoErro } from './agendamento-detalhe/formatacao';
+import {
+  type DadosDoCancelamento,
+  MENSAGEM_SEM_SOLICITANTE,
+  MOTIVOS_DE_CANCELAMENTO,
+  ROTULO_ORIGEM,
+  SOLICITANTES,
+  STATUS_QUE_ACEITAM_CANCELAMENTO,
+} from './agendamento-detalhe/acoes/cancelar';
 import './agenda-page.css';
 
 type StatusLocal = StatusAgendamento;
@@ -24,12 +34,14 @@ const nomesPacientesDemo: Record<string, string> = {
   'demo-paciente-ana': 'Ana Paula Mendes',
 };
 
+/** Hoje no fuso da clínica (Recife), o mesmo dia que a API usa, mesmo com o navegador em outro fuso. */
 function dataLocalISO() {
-  const agora = new Date();
-  const ano = agora.getFullYear();
-  const mes = String(agora.getMonth() + 1).padStart(2, '0');
-  const dia = String(agora.getDate()).padStart(2, '0');
-  return `${ano}-${mes}-${dia}`;
+  return new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: 'America/Recife',
+  }).format(new Date());
 }
 
 function formatarHora(iso: string) {
@@ -156,6 +168,28 @@ export function AgendaPage() {
   const [motivoCancelamento, setMotivoCancelamento] = useState('');
   const [descricaoMotivoCancelamento, setDescricaoMotivoCancelamento] = useState('');
   const [erroCancelamento, setErroCancelamento] = useState('');
+  const [solicitanteCancelamento, setSolicitanteCancelamento] = useState<SolicitanteCancelamento | ''>('');
+  const queryClient = useQueryClient();
+
+  // Cancela de verdade na API (US-08). Os itens de demonstração (id "demo-…") seguem só na tela.
+  const cancelamentoMutacao = useMutation({
+    mutationFn: async ({ id, dados }: { id: string; dados: DadosDoCancelamento }) => {
+      const resposta = await cancelarAgendamentoControllerCancelar(id, dados);
+      if (resposta.status === 200) return resposta.data;
+      throw resposta.data;
+    },
+    onSuccess: (atualizado) => {
+      setStatusLocais((atuais) => ({ ...atuais, [atualizado.id]: 'CANCELADO' }));
+      void queryClient.invalidateQueries({ queryKey: ['agenda'] });
+      queryClient.setQueryData(['agendamento', atualizado.id], atualizado);
+      setFeedback('Agendamento cancelado.');
+      fecharModalCancelamento();
+    },
+    onError: (erro) => {
+      setErroCancelamento(mensagemDoErro(erro));
+      void queryClient.invalidateQueries({ queryKey: ['agenda'] });
+    },
+  });
 
   const pacientesEncaixe = [
     { id: 'larissa-fernandes', nome: 'Larissa Fernandes' },
@@ -300,19 +334,16 @@ export function AgendaPage() {
     return nomes;
   }, [servicosQuery.data]);
 
-  const profissionaisDisponiveis =
-    modoStandalone ||
-    agendaQuery.isError ||
-    !agendaQuery.data?.temDisponibilidade
-      ? [{ id: 'demo-profissional-camila', nome: 'Dra. Camila Andrade Rocha' }]
-      : (profissionaisQuery.data ?? []);
+  // Usa a demonstração só quando a API não trouxe nenhuma linha. Um dia sem disponibilidade
+  // pode ter agendamentos reais (ex.: encaixe sem slot), e eles precisam aparecer.
+  const agendaRealTemHorarios = (agendaQuery.data?.horarios.length ?? 0) > 0;
+  const usarDemonstracao = modoStandalone || agendaQuery.isError || !agendaRealTemHorarios;
 
-  const dadosAgenda =
-    modoStandalone ||
-    agendaQuery.isError ||
-    !agendaQuery.data?.temDisponibilidade
-      ? agendaDemo
-      : agendaQuery.data;
+  const profissionaisDisponiveis = usarDemonstracao
+    ? [{ id: 'demo-profissional-camila', nome: 'Dra. Camila Andrade Rocha' }]
+    : (profissionaisQuery.data ?? []);
+
+  const dadosAgenda = usarDemonstracao ? agendaDemo : agendaQuery.data;
 
   const gruposPorProfissional = useMemo(() => {
     const grupos = new Map<string, HorarioDaAgendaDto[]>();
@@ -367,6 +398,7 @@ export function AgendaPage() {
     setMotivoCancelamento('');
     setDescricaoMotivoCancelamento('');
     setErroCancelamento('');
+    setSolicitanteCancelamento('');
   }
 
   function fecharModalCancelamento() {
@@ -387,14 +419,30 @@ export function AgendaPage() {
       return;
     }
 
-    if (modalCancelamento) {
+    if (!solicitanteCancelamento) {
+      setErroCancelamento(MENSAGEM_SEM_SOLICITANTE);
+      return;
+    }
+
+    if (!modalCancelamento) return;
+
+    const motivo =
+      motivoCancelamento === 'Outro' ? descricaoMotivoCancelamento.trim() : motivoCancelamento;
+
+    if (modalCancelamento.agendamentoId.startsWith('demo-')) {
       setStatusLocais((atuais) => ({
         ...atuais,
         [modalCancelamento.agendamentoId]: 'CANCELADO',
       }));
+      setFeedback('Agendamento cancelado.');
+      fecharModalCancelamento();
+      return;
     }
-    setFeedback('Agendamento cancelado.');
-    fecharModalCancelamento();
+
+    cancelamentoMutacao.mutate({
+      id: modalCancelamento.agendamentoId,
+      dados: { motivo, solicitante: solicitanteCancelamento },
+    });
   }
 
   return (
@@ -541,7 +589,7 @@ export function AgendaPage() {
         <div className="rounded-xl border border-line bg-surface">
           <LoadingState message="Carregando agenda do dia..." />
         </div>
-      ) : !dadosAgenda?.temDisponibilidade ? (
+      ) : !dadosAgenda?.temDisponibilidade && (dadosAgenda?.horarios.length ?? 0) === 0 ? (
         <EmptyState
           title="Nenhuma disponibilidade cadastrada"
           description="Não há horários disponíveis para os filtros selecionados neste dia."
@@ -665,7 +713,16 @@ export function AgendaPage() {
                             <div className="agenda-appointment-copy">
                               <div className="flex flex-wrap items-center gap-2">
                                 <h3 className="text-base font-bold text-heading">
-                                  {nomePaciente(agendamento.paciente.id)}
+                                  {agendamento.id.startsWith('demo-') ? (
+                                    nomePaciente(agendamento.paciente.id)
+                                  ) : (
+                                    <Link
+                                      to={`/schedules/appointments/${agendamento.id}`}
+                                      className="agenda-paciente-link"
+                                    >
+                                      {nomePaciente(agendamento.paciente.id)}
+                                    </Link>
+                                  )}
                                 </h3>
                                 {status === 'AGENDADO' ? (
                                   <Badge
@@ -688,9 +745,7 @@ export function AgendaPage() {
                               </p>
                             </div>
 
-                            {status !== 'CANCELADO' &&
-                              status !== 'REMARCADO' &&
-                              status !== 'REALIZADO' && (
+                            {STATUS_QUE_ACEITAM_CANCELAMENTO.includes(status) && (
                                 <div className="agenda-appointment-actions">
                                   {podeConfirmar && status === 'AGENDADO' && (
                                     <Button
@@ -874,6 +929,29 @@ export function AgendaPage() {
                 confirmarCancelamento();
               }}
             >
+              <fieldset className="agenda-modal-field agenda-cancel-solicitante">
+                <legend>
+                  {ROTULO_ORIGEM} <em>(obrigatório)</em>
+                </legend>
+                <div className="agenda-cancel-solicitante-opcoes">
+                  {SOLICITANTES.map(({ valor, rotulo }) => (
+                    <label key={valor}>
+                      <input
+                        type="radio"
+                        name="solicitante-cancelamento-agenda"
+                        value={valor}
+                        checked={solicitanteCancelamento === valor}
+                        onChange={() => {
+                          setSolicitanteCancelamento(valor);
+                          setErroCancelamento('');
+                        }}
+                      />
+                      {rotulo}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
               <label className="agenda-modal-field agenda-cancel-reason">
                 <span>
                   Motivo <em>(obrigatório)</em>
@@ -891,10 +969,11 @@ export function AgendaPage() {
                     }}
                   >
                     <option value="">Selecione</option>
-                    <option value="Imprevisto pessoal">Imprevisto pessoal</option>
-                    <option value="Problema de saúde">Problema de saúde</option>
-                    <option value="Conflito de horário">Conflito de horário</option>
-                    <option value="Outro">Outro</option>
+                    {MOTIVOS_DE_CANCELAMENTO.map((opcao) => (
+                      <option key={opcao} value={opcao}>
+                        {opcao}
+                      </option>
+                    ))}
                   </select>
                   <ChevronDown aria-hidden="true" />
                 </span>
@@ -932,8 +1011,12 @@ export function AgendaPage() {
                 <button type="button" className="agenda-modal-secondary" onClick={fecharModalCancelamento}>
                   Voltar sem cancelar
                 </button>
-                <button type="submit" className="agenda-cancel-confirm">
-                  Confirmar cancelamento
+                <button
+                  type="submit"
+                  className="agenda-cancel-confirm"
+                  disabled={cancelamentoMutacao.isPending}
+                >
+                  {cancelamentoMutacao.isPending ? 'Cancelando…' : 'Confirmar cancelamento'}
                 </button>
               </footer>
             </form>

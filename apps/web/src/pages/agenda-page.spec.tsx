@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { agendaControllerObter, cancelarAgendamentoControllerCancelar } from '@/lib/api-client';
 import { AgendaPage } from './agenda-page';
 
 vi.mock('@/hooks/use-perfil', () => ({
@@ -61,6 +62,7 @@ vi.mock('@/lib/api-client', () => ({
   agendamentosControllerObter: vi.fn().mockResolvedValue({
     status: 200,
   }),
+  cancelarAgendamentoControllerCancelar: vi.fn(),
 }));
 
 describe('AgendaPage', () => {
@@ -226,8 +228,93 @@ describe('AgendaPage', () => {
       target: { value: 'Paciente mudou o plano de viagem.' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }));
+    // A origem é obrigatória (US-08).
+    expect(screen.getByText('Informe a origem do cancelamento.')).toBeInTheDocument();
+    expect(cancelarAgendamentoControllerCancelar).not.toHaveBeenCalled();
 
+    vi.mocked(cancelarAgendamentoControllerCancelar).mockResolvedValue({
+      status: 200,
+      data: { id: 'appointment-1', status: 'CANCELADO' } as never,
+      headers: new Headers(),
+    });
+    fireEvent.click(screen.getByLabelText('Paciente pediu'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Agendamento cancelado.');
     expect(screen.queryByRole('dialog', { name: 'Cancelar consulta?' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Agendamento cancelado.');
+    // Cancela de verdade na API, e não só na tela.
+    expect(cancelarAgendamentoControllerCancelar).toHaveBeenCalledWith('appointment-1', {
+      motivo: 'Paciente mudou o plano de viagem.',
+      solicitante: 'PACIENTE',
+    });
+  });
+
+  it('mantém o modal aberto e mostra a mensagem da API quando o cancelamento é recusado', async () => {
+    vi.mocked(cancelarAgendamentoControllerCancelar).mockRejectedValue({
+      status: 409,
+      code: 'CANCELAMENTO_NAO_PERMITIDO',
+      detail: 'Paciente já chegou: o agendamento não pode mais ser cancelado.',
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <AgendaPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Cancelar' }))[0]);
+    fireEvent.click(screen.getByLabelText('Recepção confirmou que o paciente não vai'));
+    fireEvent.change(screen.getByLabelText('Motivo do cancelamento'), { target: { value: 'Conflito de horário' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }));
+
+    expect(await screen.findByText('Paciente já chegou: o agendamento não pode mais ser cancelado.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Cancelar consulta?' })).toBeInTheDocument();
+  });
+
+  it('mostra agendamentos reais mesmo num dia sem disponibilidade cadastrada (encaixe sem slot)', async () => {
+    vi.mocked(agendaControllerObter).mockResolvedValueOnce({
+      status: 200,
+      data: {
+        data: '2026-11-23',
+        temDisponibilidade: false,
+        horarios: [
+          {
+            inicio: '2026-11-23T14:00:00.000Z',
+            fim: '2026-11-23T14:30:00.000Z',
+            profissional: { id: 'prof-1' },
+            servico: { id: 'service-1' },
+            clinica: { id: 'clinic-1' },
+            modalidade: 'PRESENCIAL',
+            slotId: null,
+            agendamento: {
+              id: '00000000-0000-4000-a000-0000000009aa',
+              status: 'CONFIRMADO',
+              paciente: { id: '00000000-0000-4000-a000-000000000021' },
+              tipoAtendimento: 'CONSULTA',
+            },
+          },
+        ],
+      },
+      headers: new Headers(),
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter>
+          <AgendaPage />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole('link', { name: 'Luana Teste Silva' })).toHaveAttribute(
+      'href',
+      '/schedules/appointments/00000000-0000-4000-a000-0000000009aa',
+    );
+    expect(screen.queryByText('Maya Oliveira')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nenhuma disponibilidade cadastrada')).not.toBeInTheDocument();
   });
 });
