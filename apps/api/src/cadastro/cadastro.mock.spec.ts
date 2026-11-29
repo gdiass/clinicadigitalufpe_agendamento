@@ -66,6 +66,50 @@ describe('CadastroMockProvider', () => {
     });
   });
 
+  describe('listarPacientes e cadastrarPaciente', () => {
+    it('lista os pacientes do seed em ordem alfabética', async () => {
+      const pacientes = await provider.listarPacientes();
+      expect(pacientes.map((p) => p.nome)).toEqual([
+        'Carlos Souza Teste',
+        'Luana Teste Silva',
+        'Maria Teste Oliveira',
+        'Maria Teste Oliveira',
+      ]);
+    });
+
+    it('cadastra um paciente novo, com id próprio, que passa a ser listado, buscado e obtido', async () => {
+      const novo = await provider.cadastrarPaciente({
+        nomeCivil: '  Joana Pereira ',
+        dataNascimento: '1990-05-12',
+        telefone: '(81) 99999-0000',
+      });
+
+      expect(novo).toEqual({ id: expect.any(String), nome: 'Joana Pereira', dataNascimento: '1990-05-12', telefone: '(81) 99999-0000' });
+      expect((await provider.listarPacientes()).map((p) => p.id)).toContain(novo.id);
+      expect((await provider.buscarPacientes('joana')).map((p) => p.id)).toEqual([novo.id]);
+      expect(await provider.obterPaciente(novo.id)).toMatchObject({ nome: 'Joana Pereira' });
+    });
+
+    it('com nome social, exibe o nome social e guarda o nome civil (a busca acha pelos dois)', async () => {
+      const novo = await provider.cadastrarPaciente({
+        nomeCivil: 'Marina de Souza Oliveira',
+        nomeSocial: 'Maya Oliveira',
+        dataNascimento: '1999-01-01',
+        telefone: '81988887777',
+        email: 'maya@example.com',
+      });
+
+      expect(novo).toMatchObject({ nome: 'Maya Oliveira', nomeCivil: 'Marina de Souza Oliveira', email: 'maya@example.com' });
+      expect((await provider.buscarPacientes('maya')).map((p) => p.id)).toEqual([novo.id]);
+      expect((await provider.buscarPacientes('marina')).map((p) => p.id)).toEqual([novo.id]);
+    });
+
+    it('cada instância tem a própria lista (um cadastro não vaza para outra)', async () => {
+      await provider.cadastrarPaciente({ nomeCivil: 'Só Nesta', dataNascimento: '2000-01-01', telefone: '1' });
+      expect(await new CadastroMockProvider().buscarPacientes('nesta')).toEqual([]);
+    });
+  });
+
   describe('profissionais, serviços e clínicas', () => {
     it('lista os dois profissionais do seed', async () => {
       const profissionais = await provider.listarProfissionais();

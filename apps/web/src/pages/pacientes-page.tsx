@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { CalendarPlus, Plus, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { PACIENTES_QUERY_KEY, usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
+import { cadastroControllerCadastrarPaciente } from '@/lib/api-client';
+import type { CadastrarPacienteDto, PacienteDto } from '@/lib/api-client/models';
+import { mensagemDoErro, registrarNomesDePacientes } from './agendamento-detalhe/formatacao';
 import './pacientes-page.css';
 
 type Confianca = 'Alta' | 'Média' | 'Baixa';
@@ -12,6 +18,22 @@ interface PacienteCard {
   cancelamentos: number;
   faltas: number;
   confianca: Confianca;
+  /** true para os pacientes do Cadastro, que podem ser agendados; false para os exemplos da régua. */
+  doCadastro?: boolean;
+}
+
+/** Paciente do Cadastro ainda sem histórico de remarcações, cancelamentos e faltas. */
+function cardDoCadastro(paciente: PacienteDto): PacienteCard {
+  return {
+    id: paciente.id,
+    nome: paciente.nome,
+    nomeCivil: paciente.nomeCivil,
+    remarcacoes: 0,
+    cancelamentos: 0,
+    faltas: 0,
+    confianca: 'Alta',
+    doCadastro: true,
+  };
 }
 
 const PACIENTES_INICIAIS: PacienteCard[] = [
@@ -92,10 +114,12 @@ function abrirCalendario(input: HTMLInputElement) {
 }
 
 export function PacientesPage() {
-  const [pacientes, setPacientes] = useState(PACIENTES_INICIAIS);
+  const queryClient = useQueryClient();
+  const pacientesQuery = usePacientesDoCadastro();
+  const pacientes: PacienteCard[] = [...(pacientesQuery.data ?? []).map(cardDoCadastro), ...PACIENTES_INICIAIS];
   const [avisoDemonstracaoVisivel, setAvisoDemonstracaoVisivel] =
     useState(true);
-  const [toast, setToast] = useState('');
+  const [toast, setToast] = useState<{ mensagem: string; pacienteId?: string } | null>(null);
   const [modalAberto, setModalAberto] = useState(false);
   const [nomeCivil, setNomeCivil] = useState('');
   const [nomeSocial, setNomeSocial] = useState('');
@@ -115,8 +139,8 @@ export function PacientesPage() {
   useEffect(() => {
     if (!toast) return;
     const temporizador = window.setTimeout(() => {
-      setToast('');
-    }, 6_000);
+      setToast(null);
+    }, 8_000);
     return () => window.clearTimeout(temporizador);
   }, [toast]);
 
@@ -158,20 +182,33 @@ export function PacientesPage() {
       return;
     }
 
-    const novoPaciente: PacienteCard = {
-      id: `paciente-${Date.now()}`,
-      nome: nomeSocial.trim() || nomeCivil.trim(),
+    cadastrarMutacao.mutate({
       nomeCivil: nomeCivil.trim(),
-      remarcacoes: 0,
-      cancelamentos: 0,
-      faltas: 0,
-      confianca: 'Alta',
-    };
-
-    setPacientes((atuais) => [novoPaciente, ...atuais]);
-    setModalAberto(false);
-    setToast(`Paciente ${novoPaciente.nome} cadastrado.`);
+      nomeSocial: nomeSocial.trim() || undefined,
+      dataNascimento,
+      telefone: telefone.trim(),
+      email: email.trim() || undefined,
+    });
   }
+
+  const cadastrarMutacao = useMutation({
+    mutationFn: async (dados: CadastrarPacienteDto) => {
+      const resposta = await cadastroControllerCadastrarPaciente(dados);
+      if (resposta.status === 201) return resposta.data;
+      throw resposta.data;
+    },
+    onSuccess: (paciente) => {
+      // Entra na lista na hora; o refetch confirma com o Cadastro.
+      registrarNomesDePacientes([paciente]);
+      queryClient.setQueryData<PacienteDto[]>(PACIENTES_QUERY_KEY, (atuais) => [paciente, ...(atuais ?? [])]);
+      void queryClient.invalidateQueries({ queryKey: PACIENTES_QUERY_KEY });
+      setModalAberto(false);
+      setToast({ mensagem: `Paciente ${paciente.nome} cadastrado. Já pode ser agendado.`, pacienteId: paciente.id });
+    },
+    onError: (erroDaApi) => {
+      setErro(mensagemDoErro(erroDaApi, 'Não foi possível cadastrar o paciente. Tente novamente.'));
+    },
+  });
 
   function nivelConfianca(paciente: PacienteCard) {
     if (paciente.confianca === 'Alta') {
@@ -189,8 +226,9 @@ export function PacientesPage() {
         <div role="alert" className="pacientes-notice">
           <span aria-hidden="true">i</span>
           <span>
-            Dados de demonstração carregados. Nenhuma informação é salva após
-            recarregar.
+            Os pacientes cadastrados aqui vão para o Cadastro simulado e já
+            podem ser agendados (somem quando a API reinicia). Os cartões
+            marcados como exemplo são dados de demonstração da régua.
           </span>
           <button
             type="button"
@@ -252,6 +290,19 @@ export function PacientesPage() {
               Cálculo: faltas × 3 + cancelamentos × 2 + remarcações. 0–2 alta,
               3–5 média, 6 ou mais baixa.
             </p>
+
+            {paciente.doCadastro ? (
+              <Link
+                to={`/schedules/new?paciente=${encodeURIComponent(paciente.id)}`}
+                className="paciente-agendar"
+                aria-label={`Agendar ${paciente.nome}`}
+              >
+                <CalendarPlus aria-hidden="true" />
+                Agendar
+              </Link>
+            ) : (
+              <p className="paciente-exemplo">Exemplo da régua (demonstração)</p>
+            )}
           </article>
         ))}
       </section>
@@ -377,8 +428,8 @@ export function PacientesPage() {
                 >
                   Cancelar
                 </button>
-                <button type="submit" className="pacientes-modal-salvar">
-                  Salvar paciente
+                <button type="submit" className="pacientes-modal-salvar" disabled={cadastrarMutacao.isPending}>
+                  {cadastrarMutacao.isPending ? 'Salvando...' : 'Salvar paciente'}
                 </button>
               </footer>
             </form>
@@ -388,11 +439,16 @@ export function PacientesPage() {
 
       {toast && (
         <div role="status" className="pacientes-toast">
-          <span>{toast}</span>
+          <span>{toast.mensagem}</span>
+          {toast.pacienteId && (
+            <Link to={`/schedules/new?paciente=${encodeURIComponent(toast.pacienteId)}`} className="pacientes-toast-link">
+              Agendar agora
+            </Link>
+          )}
           <button
             type="button"
             aria-label="Fechar confirmação"
-            onClick={() => setToast('')}
+            onClick={() => setToast(null)}
           >
             <X aria-hidden="true" />
           </button>

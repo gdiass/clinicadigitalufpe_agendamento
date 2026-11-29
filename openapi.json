@@ -545,7 +545,7 @@
             }
           },
           "409": {
-            "description": "HORARIO_INDISPONIVEL: o slot já tem agendamento ativo (traz os próximos horários livres). CONFLITO_PACIENTE: o paciente já tem agendamento que se sobrepõe ao horário (traz o agendamento existente).",
+            "description": "HORARIO_INDISPONIVEL: o slot já tem agendamento ativo (traz os próximos horários livres). CONFLITO_PACIENTE: o paciente já tem agendamento que se sobrepõe ao horário (traz o agendamento existente). HORARIO_JA_PASSOU: o horário escolhido já começou.",
             "content": {
               "application/json": {
                 "schema": {
@@ -968,6 +968,134 @@
         "summary": "Cancelar agendamento (US-08)",
         "tags": [
           "agendamentos"
+        ]
+      }
+    },
+    "/api/v1/cadastro/pacientes": {
+      "get": {
+        "description": "Lista os pacientes do Cadastro, para a recepção escolher no Novo agendamento (T03). Com `busca`, filtra pela parte do nome (nome de exibição ou nome civil).",
+        "operationId": "CadastroController_listarPacientes",
+        "parameters": [
+          {
+            "name": "busca",
+            "required": false,
+            "in": "query",
+            "description": "Parte do nome (sem diferenciar acentos e maiúsculas). Sem o campo, lista todos.",
+            "schema": {
+              "example": "carl",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Lista de pacientes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PacienteDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parâmetros inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Integração com o Cadastro ainda não implementada (CADASTRO_PROVIDER=http)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Listar ou buscar pacientes",
+        "tags": [
+          "cadastro"
+        ]
+      },
+      "post": {
+        "description": "Cadastro rápido de paciente pela recepção. No modo simulado (CADASTRO_PROVIDER=mock) o paciente fica em memória e some quando a API reinicia. [VALIDAR COM TIME 01] contrato do Cadastro real.",
+        "operationId": "CadastroController_cadastrarPaciente",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CadastrarPacienteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Paciente cadastrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PacienteDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dados inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Integração com o Cadastro ainda não implementada (CADASTRO_PROVIDER=http)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cadastrar paciente",
+        "tags": [
+          "cadastro"
         ]
       }
     },
@@ -2277,6 +2405,84 @@
         "required": [
           "motivo",
           "solicitante"
+        ]
+      },
+      "PacienteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador do paciente (id do Cadastro)",
+            "example": "00000000-0000-4000-a000-000000000020"
+          },
+          "nome": {
+            "type": "string",
+            "description": "Nome de exibição (o nome social, quando houver)",
+            "example": "Carlos Souza Teste"
+          },
+          "nomeCivil": {
+            "type": "string",
+            "description": "Nome civil, presente quando o paciente usa nome social"
+          },
+          "dataNascimento": {
+            "type": "string",
+            "description": "Data de nascimento (AAAA-MM-DD)",
+            "example": "1985-03-12"
+          },
+          "cns": {
+            "type": "string",
+            "description": "Cartão Nacional de Saúde"
+          },
+          "telefone": {
+            "type": "string",
+            "description": "Telefone de contato"
+          },
+          "email": {
+            "type": "string",
+            "description": "E-mail de contato"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "dataNascimento"
+        ]
+      },
+      "CadastrarPacienteDto": {
+        "type": "object",
+        "properties": {
+          "nomeCivil": {
+            "type": "string",
+            "description": "Nome civil",
+            "example": "Joana Pereira",
+            "maxLength": 200
+          },
+          "nomeSocial": {
+            "type": "string",
+            "description": "Nome social; quando informado, é o nome exibido",
+            "maxLength": 200
+          },
+          "dataNascimento": {
+            "type": "string",
+            "description": "Data de nascimento (AAAA-MM-DD)",
+            "example": "1990-05-12"
+          },
+          "telefone": {
+            "type": "string",
+            "description": "Telefone de contato",
+            "example": "(81) 99999-0000",
+            "maxLength": 30
+          },
+          "email": {
+            "type": "string",
+            "description": "E-mail de contato",
+            "example": "joana@example.com"
+          }
+        },
+        "required": [
+          "nomeCivil",
+          "dataNascimento",
+          "telefone"
         ]
       },
       "ProfissionalDto": {
