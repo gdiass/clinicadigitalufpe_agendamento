@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import process from 'node:process';
 import pg from 'pg';
 
@@ -43,39 +44,28 @@ const PAC_MARIA_ID  = '00000000-0000-4000-a000-000000000022'; // Maria Teste Oli
 // O Shell não tem usuários de dev com UUID fixo, por isso o valor é inventado.
 const USUARIO_SHELL_ID = '00000000-0000-4000-a000-000000000040';
 
-// Disponibilidades
-const DISP_ANA_ID = '00000000-0000-4000-a000-000000000030';
-const DISP_RUI_ID = '00000000-0000-4000-a000-000000000031';
-// US-10 (DS-48): tarde remota da Dra. Ana, 14:00–16:00, para testar o atendimento remoto.
-const DISP_ANA_REMOTO_ID = '00000000-0000-4000-a000-000000000032';
-const SLOTS_ANA_REMOTO = [
-  ['00000000-0000-4000-a000-000000000120', '14:00', '14:30'],
-  ['00000000-0000-4000-a000-000000000121', '14:30', '15:00'],
-  ['00000000-0000-4000-a000-000000000122', '15:00', '15:30'],
-  ['00000000-0000-4000-a000-000000000123', '15:30', '16:00'],
+// ─── Agenda dos profissionais ──────────────────────────────────────────────
+//
+// O seed abre a agenda nos dias úteis (segunda a sexta) das próximas
+// SEMANAS_DE_AGENDA semanas, a partir de hoje (fuso de Recife). Sábado e
+// domingo ficam sem disponibilidade.
+//
+// Cada disponibilidade e cada slot tem um UUID derivado de (profissional, data,
+// modalidade, hora). Rodar o seed de novo, em outro dia, só ACRESCENTA os dias
+// que faltam: nunca move um horário que já existe, então agendamentos criados
+// durante os testes continuam consistentes.
+const SEMANAS_DE_AGENDA = 4;
+const FUSO = 'America/Recife';
+
+/** Turnos de cada profissional. A tarde remota da Dra. Ana é a da US-10 (DS-48). */
+const TURNOS = [
+  { profissionalId: PROF_ANA_ID, inicio: '08:00', fim: '12:00', modalidade: 'PRESENCIAL' },
+  { profissionalId: PROF_ANA_ID, inicio: '14:00', fim: '16:00', modalidade: 'REMOTO' },
+  { profissionalId: PROF_RUI_ID, inicio: '08:00', fim: '12:00', modalidade: 'PRESENCIAL' },
 ];
+const DURACAO_SLOT_MIN = 30;
 
-// Slots – 8 por profissional (08:00–12:00, 30 min cada)
-// Dra. Ana Lima
-const SLOT_ANA_0800_ID = '00000000-0000-4000-a000-000000000100';
-const SLOT_ANA_0830_ID = '00000000-0000-4000-a000-000000000101';
-const SLOT_ANA_0900_ID = '00000000-0000-4000-a000-000000000102';
-const SLOT_ANA_0930_ID = '00000000-0000-4000-a000-000000000103';
-const SLOT_ANA_1000_ID = '00000000-0000-4000-a000-000000000104';
-const SLOT_ANA_1030_ID = '00000000-0000-4000-a000-000000000105';
-const SLOT_ANA_1100_ID = '00000000-0000-4000-a000-000000000106';
-const SLOT_ANA_1130_ID = '00000000-0000-4000-a000-000000000107';
-// Dr. Rui Costa
-const SLOT_RUI_0800_ID = '00000000-0000-4000-a000-000000000110';
-const SLOT_RUI_0830_ID = '00000000-0000-4000-a000-000000000111';
-const SLOT_RUI_0900_ID = '00000000-0000-4000-a000-000000000112';
-const SLOT_RUI_0930_ID = '00000000-0000-4000-a000-000000000113';
-const SLOT_RUI_1000_ID = '00000000-0000-4000-a000-000000000114';
-const SLOT_RUI_1030_ID = '00000000-0000-4000-a000-000000000115';
-const SLOT_RUI_1100_ID = '00000000-0000-4000-a000-000000000116';
-const SLOT_RUI_1130_ID = '00000000-0000-4000-a000-000000000117';
-
-// Agendamentos
+// Agendamentos de exemplo (no primeiro dia útil da agenda)
 const AGEND_CARLOS_ID = '00000000-0000-4000-a000-000000000200'; // AGENDADO
 const AGEND_LUANA_ID  = '00000000-0000-4000-a000-000000000201'; // CONFIRMADO
 const AGEND_MARIA_ID  = '00000000-0000-4000-a000-000000000202'; // CANCELADO
@@ -89,115 +79,96 @@ const HIST_MARIA_2_ID  = '00000000-0000-4000-a000-000000000304'; // AGENDADO →
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-/**
- * SQL expression for "today" in America/Recife timezone.
- */
-const HOJE = `(now() AT TIME ZONE 'America/Recife')::date`;
-
-/**
- * Builds a SQL expression for a timestamptz from a Recife-local time on "today".
- * Example: tsRecife('08:00') → "(((now() AT TIME ZONE 'America/Recife')::date + '08:00'::time) AT TIME ZONE 'America/Recife')"
- */
-function tsRecife(hora) {
-  return `((${HOJE} + '${hora}'::time) AT TIME ZONE 'America/Recife')`;
+/** UUID determinístico a partir de um texto (mesmo texto → mesmo UUID, em qualquer execução). */
+function uuidDe(texto) {
+  const h = createHash('md5').update(`seed-agenda:${texto}`).digest('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
 
-/**
- * Generates the SQL INSERT for all 8 slots of a given disponibilidade.
- * Slots go from 08:00 to 11:30 in 30-min increments.
- */
-function gerarSlotsSQL(slotIds, disponibilidadeId) {
-  const horarios = [
-    '08:00', '08:30', '09:00', '09:30',
-    '10:00', '10:30', '11:00', '11:30',
-  ];
-
-  const values = horarios.map((hora, i) => {
-    const horaFim = horarios[i + 1] || '12:00';
-    return `(
-      '${slotIds[i]}',
-      '${disponibilidadeId}',
-      ${tsRecife(hora)},
-      ${tsRecife(horaFim)},
-      now(),
-      now()
-    )`;
-  });
-
-  return `
-    INSERT INTO slots (id, disponibilidade_id, inicio, fim, created_at, updated_at)
-    VALUES ${values.join(',\n           ')}
-    ON CONFLICT (id) DO UPDATE SET
-      disponibilidade_id = EXCLUDED.disponibilidade_id,
-      inicio             = EXCLUDED.inicio,
-      fim                = EXCLUDED.fim,
-      updated_at         = EXCLUDED.updated_at;
-  `;
+/** Data de hoje (AAAA-MM-DD) no fuso da clínica. */
+function hojeEmRecife() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 }
+
+/** Dias úteis (seg–sex) de hoje até hoje + semanas × 7 dias, no formato AAAA-MM-DD. */
+function diasUteis(inicio, semanas) {
+  const [ano, mes, dia] = inicio.split('-').map(Number);
+  const dias = [];
+  for (let i = 0; i < semanas * 7; i += 1) {
+    const d = new Date(Date.UTC(ano, mes - 1, dia + i));
+    const semana = d.getUTCDay(); // 0 = domingo, 6 = sábado
+    if (semana !== 0 && semana !== 6) dias.push(d.toISOString().slice(0, 10));
+  }
+  return dias;
+}
+
+/** Horários de início dos slots entre inicio e fim (HH:mm), de DURACAO_SLOT_MIN em DURACAO_SLOT_MIN. */
+function horariosDoTurno(inicio, fim) {
+  const minutos = (hora) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3));
+  const hora = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const horarios = [];
+  for (let m = minutos(inicio); m + DURACAO_SLOT_MIN <= minutos(fim); m += DURACAO_SLOT_MIN) {
+    horarios.push([hora(m), hora(m + DURACAO_SLOT_MIN)]);
+  }
+  return horarios;
+}
+
+/** Expressão SQL de timestamptz para uma hora local de Recife numa data. */
+function tsRecife(data, hora) {
+  return `(('${data}'::date + '${hora}'::time) AT TIME ZONE '${FUSO}')`;
+}
+
+const idDaDisponibilidade = (data, turno) => uuidDe(`disp:${turno.profissionalId}:${data}:${turno.modalidade}:${turno.inicio}`);
+const idDoSlot = (data, turno, hora) => uuidDe(`slot:${idDaDisponibilidade(data, turno)}:${hora}`);
 
 // ─── Main ───────────────────────────────────────────────────────────────────
 
 async function main() {
   const client = new Client({ connectionString: process.env.DATABASE_URL });
+  const dias = diasUteis(hojeEmRecife(), SEMANAS_DE_AGENDA);
+  const primeiroDia = dias[0];
 
   await client.connect();
 
   try {
     await client.query('BEGIN');
 
-    // ── Disponibilidades ──────────────────────────────────────────────────
-    await client.query(`
-      INSERT INTO disponibilidades (id, profissional_id, clinica_id, servico_id, data, inicio, fim, modalidade, duracao_slot_min, created_at, updated_at)
-      VALUES
-        ('${DISP_ANA_ID}', '${PROF_ANA_ID}', '${CLINICA_ID}', '${SERVICO_ID}', ${HOJE}, '08:00'::time, '12:00'::time, 'PRESENCIAL', 30, now(), now()),
-        ('${DISP_RUI_ID}', '${PROF_RUI_ID}', '${CLINICA_ID}', '${SERVICO_ID}', ${HOJE}, '08:00'::time, '12:00'::time, 'PRESENCIAL', 30, now(), now())
-      ON CONFLICT (id) DO UPDATE SET
-        data       = EXCLUDED.data,
-        inicio     = EXCLUDED.inicio,
-        fim        = EXCLUDED.fim,
-        updated_at = EXCLUDED.updated_at;
-    `);
-    console.log('  ✅ Disponibilidades inseridas');
+    // ── Disponibilidades e slots dos dias úteis ───────────────────────────
+    let totalDisponibilidades = 0;
+    let totalSlots = 0;
+    for (const data of dias) {
+      for (const turno of TURNOS) {
+        const dispId = idDaDisponibilidade(data, turno);
+        const disp = await client.query(`
+          INSERT INTO disponibilidades (id, profissional_id, clinica_id, servico_id, data, inicio, fim, modalidade, duracao_slot_min, created_at, updated_at)
+          VALUES ('${dispId}', '${turno.profissionalId}', '${CLINICA_ID}', '${SERVICO_ID}', '${data}'::date,
+                  '${turno.inicio}'::time, '${turno.fim}'::time, '${turno.modalidade}', ${DURACAO_SLOT_MIN}, now(), now())
+          ON CONFLICT DO NOTHING;
+        `);
+        totalDisponibilidades += disp.rowCount;
 
-    // ── Slots (Ana: 8 slots, Rui: 8 slots) ───────────────────────────────
-    const slotsAna = [
-      SLOT_ANA_0800_ID, SLOT_ANA_0830_ID, SLOT_ANA_0900_ID, SLOT_ANA_0930_ID,
-      SLOT_ANA_1000_ID, SLOT_ANA_1030_ID, SLOT_ANA_1100_ID, SLOT_ANA_1130_ID,
-    ];
-    const slotsRui = [
-      SLOT_RUI_0800_ID, SLOT_RUI_0830_ID, SLOT_RUI_0900_ID, SLOT_RUI_0930_ID,
-      SLOT_RUI_1000_ID, SLOT_RUI_1030_ID, SLOT_RUI_1100_ID, SLOT_RUI_1130_ID,
-    ];
+        const valores = horariosDoTurno(turno.inicio, turno.fim).map(
+          ([inicio, fim]) => `('${idDoSlot(data, turno, inicio)}', '${dispId}', ${tsRecife(data, inicio)}, ${tsRecife(data, fim)}, now(), now())`,
+        );
+        const slots = await client.query(`
+          INSERT INTO slots (id, disponibilidade_id, inicio, fim, created_at, updated_at)
+          VALUES ${valores.join(',\n                 ')}
+          ON CONFLICT DO NOTHING;
+        `);
+        totalSlots += slots.rowCount;
+      }
+    }
+    console.log(
+      `  ✅ Agenda de ${dias.length} dias úteis (${dias[0]} a ${dias[dias.length - 1]}): ` +
+        `${totalDisponibilidades} disponibilidades e ${totalSlots} slots novos (os que já existiam foram mantidos)`,
+    );
 
-    await client.query(gerarSlotsSQL(slotsAna, DISP_ANA_ID));
-    await client.query(gerarSlotsSQL(slotsRui, DISP_RUI_ID));
-    console.log('  ✅ Slots inseridos (16 total)');
-
-    // ── Tarde remota da Dra. Ana (US-10), sem agendamentos ────────────────
-    await client.query(`
-      INSERT INTO disponibilidades (id, profissional_id, clinica_id, servico_id, data, inicio, fim, modalidade, duracao_slot_min, created_at, updated_at)
-      VALUES ('${DISP_ANA_REMOTO_ID}', '${PROF_ANA_ID}', '${CLINICA_ID}', '${SERVICO_ID}', ${HOJE}, '14:00'::time, '16:00'::time, 'REMOTO', 30, now(), now())
-      ON CONFLICT (id) DO UPDATE SET
-        data       = EXCLUDED.data,
-        inicio     = EXCLUDED.inicio,
-        fim        = EXCLUDED.fim,
-        modalidade = EXCLUDED.modalidade,
-        updated_at = EXCLUDED.updated_at;
-    `);
-    await client.query(`
-      INSERT INTO slots (id, disponibilidade_id, inicio, fim, created_at, updated_at)
-      VALUES ${SLOTS_ANA_REMOTO.map(([id, inicio, fim]) => `('${id}', '${DISP_ANA_REMOTO_ID}', ${tsRecife(inicio)}, ${tsRecife(fim)}, now(), now())`).join(',\n             ')}
-      ON CONFLICT (id) DO UPDATE SET
-        inicio     = EXCLUDED.inicio,
-        fim        = EXCLUDED.fim,
-        updated_at = EXCLUDED.updated_at;
-    `);
-    console.log('  ✅ Tarde remota da Dra. Ana inserida (4 slots, 14:00–16:00)');
-
-    // ── Agendamentos ──────────────────────────────────────────────────────
-    // Carlos Souza Teste → slot Ana 08:00, AGENDADO
-    // Luana Teste Silva  → slot Ana 08:30, CONFIRMADO
-    // Maria Teste Oliveira → slot Rui 08:00, CANCELADO
+    // ── Agendamentos de exemplo, no primeiro dia útil ─────────────────────
+    // Carlos Souza Teste   → Dra. Ana 08:00, AGENDADO
+    // Luana Teste Silva    → Dra. Ana 08:30, CONFIRMADO
+    // Maria Teste Oliveira → Dr. Rui 08:00, CANCELADO
+    const [manhaAna, , manhaRui] = TURNOS;
+    const ts = (hora) => tsRecife(primeiroDia, hora);
     await client.query(`
       INSERT INTO agendamentos (
         id, slot_id, paciente_id, profissional_id, servico_id, clinica_id,
@@ -208,9 +179,9 @@ async function main() {
         agendamento_origem_id, created_at, updated_at
       ) VALUES
         (
-          '${AGEND_CARLOS_ID}', '${SLOT_ANA_0800_ID}',
+          '${AGEND_CARLOS_ID}', '${idDoSlot(primeiroDia, manhaAna, '08:00')}',
           '${PAC_CARLOS_ID}', '${PROF_ANA_ID}', '${SERVICO_ID}', '${CLINICA_ID}',
-          ${tsRecife('08:00')}, ${tsRecife('08:30')},
+          ${ts('08:00')}, ${ts('08:30')},
           'CONSULTA', 'PRESENCIAL', 'AGENDADO',
           'Dor lombar crônica', 'Encaminhamento médico',
           NULL, NULL, NULL,
@@ -218,9 +189,9 @@ async function main() {
           NULL, now(), now()
         ),
         (
-          '${AGEND_LUANA_ID}', '${SLOT_ANA_0830_ID}',
+          '${AGEND_LUANA_ID}', '${idDoSlot(primeiroDia, manhaAna, '08:30')}',
           '${PAC_LUANA_ID}', '${PROF_ANA_ID}', '${SERVICO_ID}', '${CLINICA_ID}',
-          ${tsRecife('08:30')}, ${tsRecife('09:00')},
+          ${ts('08:30')}, ${ts('09:00')},
           'AVALIACAO', 'PRESENCIAL', 'CONFIRMADO',
           'Avaliação postural', 'Demanda espontânea',
           NULL, NULL, NULL,
@@ -228,13 +199,13 @@ async function main() {
           NULL, now(), now()
         ),
         (
-          '${AGEND_MARIA_ID}', '${SLOT_RUI_0800_ID}',
+          '${AGEND_MARIA_ID}', '${idDoSlot(primeiroDia, manhaRui, '08:00')}',
           '${PAC_MARIA_ID}', '${PROF_RUI_ID}', '${SERVICO_ID}', '${CLINICA_ID}',
-          ${tsRecife('08:00')}, ${tsRecife('08:30')},
+          ${ts('08:00')}, ${ts('08:30')},
           'RETORNO', 'PRESENCIAL', 'CANCELADO',
           'Retorno pós-cirúrgico', 'Encaminhamento médico',
           NULL, NULL, NULL,
-          ${tsRecife('07:30')}, 'Paciente solicitou cancelamento por motivo pessoal', '${USUARIO_SHELL_ID}',
+          ${ts('07:30')}, 'Paciente solicitou cancelamento por motivo pessoal', '${USUARIO_SHELL_ID}',
           NULL, now(), now()
         )
       ON CONFLICT (id) DO UPDATE SET
@@ -250,7 +221,7 @@ async function main() {
         cancelado_por_id       = EXCLUDED.cancelado_por_id,
         updated_at             = EXCLUDED.updated_at;
     `);
-    console.log('  ✅ Agendamentos inseridos (3 total)');
+    console.log(`  ✅ Agendamentos de exemplo inseridos (3, em ${primeiroDia})`);
 
     // ── Histórico de Status ───────────────────────────────────────────────
     await client.query(`
@@ -260,31 +231,31 @@ async function main() {
         -- Carlos: → AGENDADO
         (
           '${HIST_CARLOS_1_ID}', '${AGEND_CARLOS_ID}',
-          NULL, 'AGENDADO', ${tsRecife('07:00')},
+          NULL, 'AGENDADO', ${ts('07:00')},
           '${USUARIO_SHELL_ID}', NULL, now(), now()
         ),
         -- Luana: → AGENDADO
         (
           '${HIST_LUANA_1_ID}', '${AGEND_LUANA_ID}',
-          NULL, 'AGENDADO', ${tsRecife('07:00')},
+          NULL, 'AGENDADO', ${ts('07:00')},
           '${USUARIO_SHELL_ID}', NULL, now(), now()
         ),
         -- Luana: AGENDADO → CONFIRMADO
         (
           '${HIST_LUANA_2_ID}', '${AGEND_LUANA_ID}',
-          'AGENDADO', 'CONFIRMADO', ${tsRecife('07:15')},
+          'AGENDADO', 'CONFIRMADO', ${ts('07:15')},
           '${USUARIO_SHELL_ID}', 'Confirmado via sistema', now(), now()
         ),
         -- Maria: → AGENDADO
         (
           '${HIST_MARIA_1_ID}', '${AGEND_MARIA_ID}',
-          NULL, 'AGENDADO', ${tsRecife('06:50')},
+          NULL, 'AGENDADO', ${ts('06:50')},
           '${USUARIO_SHELL_ID}', NULL, now(), now()
         ),
         -- Maria: AGENDADO → CANCELADO
         (
           '${HIST_MARIA_2_ID}', '${AGEND_MARIA_ID}',
-          'AGENDADO', 'CANCELADO', ${tsRecife('07:30')},
+          'AGENDADO', 'CANCELADO', ${ts('07:30')},
           '${USUARIO_SHELL_ID}', 'Paciente solicitou cancelamento por motivo pessoal', now(), now()
         )
       ON CONFLICT (id) DO UPDATE SET
