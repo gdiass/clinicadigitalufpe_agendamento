@@ -12,6 +12,8 @@ import { AgendamentoConflitanteDto, CriarAgendamentoDto, HorarioLivreSugeridoDto
 
 export const CODIGO_HORARIO_INDISPONIVEL = 'HORARIO_INDISPONIVEL';
 export const CODIGO_CONFLITO_PACIENTE = 'CONFLITO_PACIENTE';
+export const CODIGO_HORARIO_JA_PASSOU = 'HORARIO_JA_PASSOU';
+export const MENSAGEM_HORARIO_JA_PASSOU = 'Este horário já passou. Escolha um horário futuro.';
 export const MAXIMO_DE_SUGESTOES = 3;
 
 const INCLUDE_SLOT_COM_DISPONIBILIDADE = { disponibilidade: true } satisfies Prisma.SlotInclude;
@@ -109,6 +111,11 @@ export class CriarAgendamentoService {
     });
     if (!slot) {
       throw erroDeCampo('slotId', 'Horário não encontrado na agenda.');
+    }
+
+    // Não se marca paciente num horário que já começou (a recepção usaria a falta ou o encaixe).
+    if (slot.inicio.getTime() <= Date.now()) {
+      throw new ConflictException({ message: MENSAGEM_HORARIO_JA_PASSOU, code: CODIGO_HORARIO_JA_PASSOU });
     }
 
     const modalidade = slot.disponibilidade.modalidade;
@@ -211,9 +218,11 @@ export class CriarAgendamentoService {
     db: Prisma.TransactionClient,
     slot: SlotEscolhido,
   ): Promise<HorarioLivreSugeridoDto[]> {
+    // Só sugere horários que ainda não começaram.
+    const aPartirDe = new Date(Math.max(slot.inicio.getTime(), Date.now()));
     const livres = await db.slot.findMany({
       where: {
-        inicio: { gt: slot.inicio },
+        inicio: { gt: aPartirDe },
         disponibilidade: {
           profissionalId: slot.disponibilidade.profissionalId,
           servicoId: slot.disponibilidade.servicoId,

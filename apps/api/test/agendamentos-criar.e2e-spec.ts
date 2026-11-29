@@ -570,4 +570,19 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
       }
     });
   });
+
+  describe('horário que já passou', () => {
+    it('recusa com 409 HORARIO_JA_PASSOU e não cria o agendamento', async () => {
+      const ontem = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Recife' }).format(new Date(Date.now() - 24 * 60 * 60 * 1000));
+      const { profissionalId, slots } = await criarAgenda(ontem, '08:00', '08:30');
+
+      const resposta = await request(app.getHttpServer())
+        .post(ROTA)
+        .send({ slotId: slots['08:00'].id, pacienteId: PAC_CARLOS_ID, tipoAtendimento: TipoAtendimento.CONSULTA })
+        .expect(409);
+
+      expect(resposta.body).toMatchObject({ code: 'HORARIO_JA_PASSOU', detail: 'Este horário já passou. Escolha um horário futuro.' });
+      expect(await prisma.agendamento.count({ where: { profissionalId } })).toBe(0);
+    });
+  });
 });

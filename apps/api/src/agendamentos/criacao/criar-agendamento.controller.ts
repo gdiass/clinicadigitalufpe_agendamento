@@ -32,7 +32,8 @@ export class CriarAgendamentoController {
     status: 409,
     description:
       'HORARIO_INDISPONIVEL: o slot já tem agendamento ativo (traz os próximos horários livres). ' +
-      'CONFLITO_PACIENTE: o paciente já tem agendamento que se sobrepõe ao horário (traz o agendamento existente).',
+      'CONFLITO_PACIENTE: o paciente já tem agendamento que se sobrepõe ao horário (traz o agendamento existente). ' +
+      'HORARIO_JA_PASSOU: o horário escolhido já começou.',
     type: ConflitoAoAgendarProblemDto,
   })
   async criar(@Body() dto: CriarAgendamentoDto, @CurrentUser() usuario: ShellUser): Promise<AgendamentoDto> {

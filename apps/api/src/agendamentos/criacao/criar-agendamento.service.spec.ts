@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Modalidade, Prisma, StatusAgendamento, TipoAtendimento } from '@prisma/client';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CadastroProvider } from '../../cadastro/cadastro.provider';
 import type { TelessaudeProvider } from '../../telessaude/telessaude.provider';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -9,6 +9,7 @@ import { STATUS_QUE_LIBERAM_SLOT } from '../ocupacao-slot';
 import {
   CODIGO_CONFLITO_PACIENTE,
   CODIGO_HORARIO_INDISPONIVEL,
+  CODIGO_HORARIO_JA_PASSOU,
   CriarAgendamentoService,
   ehSlotJaOcupadoNoBanco,
   MENSAGEM_MODALIDADE_INDISPONIVEL,
@@ -94,7 +95,16 @@ describe('CriarAgendamentoService', () => {
   let telessaude: { criarSala: ReturnType<typeof vi.fn> };
   let ordemDasChamadas: string[];
 
+  /** "Agora" dos testes: antes do slot de 06/10/2026 09:00 (Recife), que então ainda não passou. */
+  const AGORA = new Date('2026-10-01T10:00:00.000Z');
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(AGORA);
     ordemDasChamadas = [];
     prisma = {
       slot: {
@@ -398,6 +408,26 @@ describe('CriarAgendamentoService', () => {
       expect(prisma.agendamento.create).not.toHaveBeenCalled();
     });
   });
+
+  describe('horário que já passou', () => {
+    it('recusa com 409 HORARIO_JA_PASSOU quando o slot já começou, sem travar nem gravar nada', async () => {
+      vi.setSystemTime(new Date('2026-10-06T12:00:00.000Z')); // exatamente no início do slot
+
+      await expect(service.criar(DTO, 'usuario-1')).rejects.toMatchObject({
+        response: { code: CODIGO_HORARIO_JA_PASSOU, message: 'Este horário já passou. Escolha um horário futuro.' },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.agendamento.create).not.toHaveBeenCalled();
+    });
+
+    it('as sugestões de horário livre começam depois de agora, não só depois do slot', async () => {
+      prisma.agendamento.findFirst.mockResolvedValueOnce({ id: 'ocupante' });
+
+      await expect(service.criar(DTO, 'usuario-1')).rejects.toBeInstanceOf(ConflictException);
+      expect(prisma.slot.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ inicio: { gt: SLOT.inicio } }) }),
+      );
+    });
 });
 
 describe('ehSlotJaOcupadoNoBanco', () => {
@@ -426,5 +456,6 @@ describe('mensagemConflitoPaciente', () => {
     expect(
       mensagemConflitoPaciente(new Date('2026-10-07T02:30:00.000Z'), new Date('2026-10-07T03:00:00.000Z')),
     ).toBe('O paciente já tem agendamento em 06/10/2026, das 23:30 às 00:00.');
+  });
   });
 });
