@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { STATUS_QUE_LIBERAM_SLOT } from '../agendamentos/ocupacao-slot';
+import { travarAgendaDoProfissional } from '../agendamentos/travas-da-agenda';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   CreateDisponibilidadeDto,
@@ -66,16 +67,6 @@ function erroDeCampo(campo: string, mensagem: string): BadRequestException {
 
 function ehViolacaoDeSobreposicao(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientUnknownRequestError && error.message.includes(CONSTRAINT_SOBREPOSICAO);
-}
-
-/**
- * Segura, até o fim da transação, um lock exclusivo da agenda do profissional, para que
- * dois cadastros simultâneos do mesmo profissional rodem um depois do outro. Sem ele,
- * as duas inserções esperam uma pela outra no índice do EXCLUDE e o Postgres aborta
- * uma delas por deadlock, o que viraria erro 500 em vez de 409.
- */
-async function travarAgendaDoProfissional(tx: Prisma.TransactionClient, profissionalId: string): Promise<void> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${profissionalId}, 0))`;
 }
 
 @Injectable()

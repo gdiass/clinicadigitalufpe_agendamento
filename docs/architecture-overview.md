@@ -166,10 +166,18 @@ erDiagram
 
 - `disponibilidades_fim_apos_inicio`: `fim > inicio`.
 - `disponibilidades_sem_sobreposicao`: um profissional não tem duas disponibilidades com intervalos `[data+inicio, data+fim)` que se cruzam (`EXCLUDE USING gist`, extensão `btree_gist`). Janelas encostadas são permitidas.
+- `agendamentos_slot_ocupado_uma_vez` (migration `20261126_agendamento_slot_ocupado_uma_vez`): índice único parcial em `agendamentos (slot_id)` com `status NOT IN ('CANCELADO', 'REMARCADO')`. Um slot tem no máximo um agendamento que o ocupa. O predicado repete `STATUS_QUE_LIBERAM_SLOT`: se a constante mudar, uma migration nova recria o índice. Encaixe (`slot_id` null) fica fora do índice.
 
 Um slot está **ocupado** quando tem agendamento fora de `CANCELADO` e `REMARCADO` (RN01/RN04, constante `STATUS_QUE_LIBERAM_SLOT` em `apps/api/src/agendamentos/ocupacao-slot.ts`). Os horários de disponibilidade e slot são de America/Recife.
 
 A **agenda do dia** (`GET /api/v1/agenda`, `apps/api/src/agenda/`) junta as duas tabelas: cada slot livre vira uma linha sem agendamento e cada agendamento do dia (pelo `inicio`, de 00:00 a 24:00 de Recife) vira uma linha com o estado, inclusive encaixes (`slotId` null) e cancelados/remarcados, cujo slot aparece também como livre. `temDisponibilidade` diz se há disponibilidade no dia para os filtros. Índices: `disponibilidades (data, profissional_id)` e `agendamentos (inicio)`, porque a recepção consulta o dia sem filtrar profissional.
+
+A **criação de agendamento** (`POST /api/v1/agendamentos`, US-03, `apps/api/src/agendamentos/criacao/`) recebe `slotId`, `pacienteId`, `tipoAtendimento` e, opcionais, `motivo` e `origemDemanda`. Profissional, serviço, clínica, modalidade e horário vêm do slot. O paciente é conferido no Cadastro. O agendamento nasce `AGENDADO` com o primeiro registro do histórico. Na transação, a criação trava a agenda do profissional e depois a do paciente (`travas-da-agenda.ts`, `pg_advisory_xact_lock`, sempre nessa ordem) e confere os dois conflitos (`409`, campo `code`):
+
+- `HORARIO_INDISPONIVEL`: o slot já tem agendamento ativo. Traz `proximosHorariosLivres` (até 3 slots livres seguintes do mesmo profissional e serviço).
+- `CONFLITO_PACIENTE`: o paciente tem agendamento ativo que se sobrepõe ao horário, com qualquer profissional. Traz `agendamentoConflitante`.
+
+Quem criar agendamento por outro caminho (remarcação, encaixe) deve usar as mesmas travas, na mesma ordem.
 
 ---
 
@@ -202,6 +210,7 @@ A **agenda do dia** (`GET /api/v1/agenda`, `apps/api/src/agenda/`) junta as duas
 | `GET` | `/api/v1/cadastro/profissionais` | Shell (`ShellAuthGuard`) | `USER` | Lista os profissionais do Cadastro (filtros das telas da Agenda, DS-63) |
 | `GET` | `/api/v1/cadastro/servicos` | Shell (`ShellAuthGuard`) | `USER` | Lista os serviços do Cadastro (filtros das telas da Agenda, DS-63) |
 | `GET` | `/api/v1/cadastro/clinicas` | Shell (`ShellAuthGuard`) | `USER` | Lista as clínicas do Cadastro (filtros das telas da Agenda, DS-63) |    
+| `POST` | `/api/v1/agendamentos` | Shell (`ShellAuthGuard`) | `USER` | Agenda o paciente em um slot livre: nasce `AGENDADO`, com bloqueio de conflito do profissional e do paciente (US-03, DS-21) |
 | `GET` | `/api/v1/agendamentos/:id` | Shell (`ShellAuthGuard`) | `USER` | Detalhe do agendamento: estado, horários, slot, participantes e histórico de status (DS-74) |
 | `GET` | `/api/v1/agenda` | Shell (`ShellAuthGuard`) | `USER` | Agenda do dia: horários livres e agendamentos com estado, por data, profissional e serviço (US-12, DS-13) |
 | `POST` | `/api/v1/agendamentos/:id/chegada` | Shell (`ShellAuthGuard`) | `USER` | Registra a chegada (`CHEGOU`), só no dia do agendamento em Recife (US-05, DS-25) |
@@ -222,6 +231,8 @@ apps/api/src/agendamentos/
 ├── agendamento-estado.service.ts  transicionar(): RN08 + campos + histórico, numa transação
 ├── agendamentos.service.ts        obterPorId()
 ├── agendamentos.controller.ts     GET /agendamentos/:id
+├── travas-da-agenda.ts           locks da agenda do profissional e do paciente
+├── criacao/                       POST /agendamentos (US-03), não é ação: cria o agendamento
 └── acoes/
     ├── index.ts                   ACOES_CONTROLLERS e ACOES_PROVIDERS (uma linha por ação)
     └── <acao>/
