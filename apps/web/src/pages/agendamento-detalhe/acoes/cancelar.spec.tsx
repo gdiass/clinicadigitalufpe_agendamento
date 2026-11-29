@@ -14,6 +14,7 @@ vi.mock('@/context/auth-context', () => ({
 }));
 
 vi.mock('@/lib/api-client', () => ({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
   agendamentosControllerObter: vi.fn(),
   registrarChegadaControllerRegistrar: vi.fn(),
   registrarFaltaControllerRegistrar: vi.fn(),

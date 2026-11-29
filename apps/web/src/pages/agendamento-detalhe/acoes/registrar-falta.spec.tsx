@@ -9,6 +9,7 @@ import { AgendamentoDetalhePage } from '../agendamento-detalhe-page';
 import { ACOES_DO_DETALHE } from './index';
 
 vi.mock('@/lib/api-client', () => ({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
   agendamentosControllerObter: vi.fn(),
   registrarChegadaControllerRegistrar: vi.fn(),
   registrarFaltaControllerRegistrar: vi.fn(),

@@ -8,6 +8,7 @@ import { AgendamentoDetalhePage } from './agendamento-detalhe-page';
 import { agendamentoDeTeste, ID_DE_TESTE as ID } from './agendamento-de-teste';
 
 vi.mock('@/lib/api-client', () => ({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
   agendamentosControllerObter: vi.fn(),
   cadastroControllerListarProfissionais: vi.fn().mockResolvedValue({
     status: 200,

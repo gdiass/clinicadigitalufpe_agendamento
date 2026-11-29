@@ -24,10 +24,15 @@ function respostaDaAgenda(data: Record<string, unknown>) {
   return { status: 200 as const, data: data as never, headers: new Headers() };
 }
 
+const perfilDoTeste = vi.hoisted(() => ({
+  perfil: 'RECEPCAO' as 'RECEPCAO' | 'PROFISSIONAL',
+  profissionalId: undefined as string | undefined,
+}));
+
 vi.mock('@/hooks/use-perfil', () => ({
   usePerfil: () => ({
-    perfil: 'RECEPCAO',
-    profissionalId: undefined,
+    perfil: perfilDoTeste.perfil,
+    profissionalId: perfilDoTeste.profissionalId,
     isLoading: false,
     isError: false,
     error: undefined,
@@ -36,6 +41,7 @@ vi.mock('@/hooks/use-perfil', () => ({
 }));
 
 vi.mock('@/lib/api-client', () => ({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
   agendaControllerObter: vi.fn().mockResolvedValue({
     status: 200,
     data: {
@@ -88,6 +94,29 @@ describe('AgendaPage', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.mocked(emModoStandalone).mockReturnValue(false);
+    perfilDoTeste.perfil = 'RECEPCAO';
+    perfilDoTeste.profissionalId = undefined;
+  });
+
+  it('o profissional só pede a própria agenda, desde a primeira busca', async () => {
+    perfilDoTeste.perfil = 'PROFISSIONAL';
+    perfilDoTeste.profissionalId = 'prof-1';
+    vi.mocked(agendaControllerObter).mockClear();
+    renderizarAgenda();
+
+    await screen.findByText('Carlos Souza Teste');
+    expect(agendaControllerObter).toHaveBeenCalledWith(expect.objectContaining({ profissionalId: 'prof-1' }));
+    expect(agendaControllerObter).not.toHaveBeenCalledWith(expect.objectContaining({ profissionalId: undefined }));
+  });
+
+  it('apagar a data no seletor mantém o dia atual', async () => {
+    renderizarAgenda();
+    await screen.findByText('Carlos Souza Teste');
+    const antes = (screen.getByLabelText('Data da agenda') as HTMLInputElement).value;
+
+    fireEvent.change(screen.getByLabelText('Data da agenda'), { target: { value: '' } });
+
+    expect(screen.getByLabelText('Data da agenda')).toHaveValue(antes);
   });
 
   it('fecha o aviso de demonstração manualmente e automaticamente após dez segundos (modo standalone)', () => {
@@ -141,38 +170,58 @@ describe('AgendaPage', () => {
     expect(screen.queryByText(/Dados de demonstração carregados/i)).not.toBeInTheDocument();
   });
 
-  it('mostra a grade da agenda e permite confirmar um agendamento', async () => {
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: {
-          retry: false,
-          gcTime: 0,
-        },
-      },
-    });
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <AgendaPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+  it('mostra a grade da agenda real, com o horário livre e o link para agendar', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-20T10:00:00.000-03:00')); // antes dos horários do mock (23/11)
+    renderizarAgenda();
 
     expect(screen.getByRole('heading', { name: 'Agenda de atendimentos' })).toBeInTheDocument();
     expect(await screen.findByText('Carlos Souza Teste')).toBeInTheDocument();
     expect(screen.getByText('Disponível para agendamento')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Agendar neste horário' })).toBeInTheDocument();
     expect(screen.getAllByText('Dra. Camila Andrade Rocha').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/consultas de 30 minutos/)).toBeInTheDocument();
 
     // Com dados reais não há aviso de demonstração.
     expect(screen.queryByText(/Dados de demonstração carregados/i)).not.toBeInTheDocument();
+  });
+
+  it('horário livre que já passou aparece como encerrado, sem o link para agendar', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-23T10:00:00.000-03:00')); // depois do livre das 09:00 (Recife)
+    renderizarAgenda();
+
+    expect(await screen.findByText('Horário encerrado')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Agendar neste horário' })).not.toBeInTheDocument();
+  });
+
+  it('agendamento real não tem "Confirmar pelo paciente" enquanto a confirmação não grava na API (DS-40)', async () => {
+    renderizarAgenda();
+
+    expect(await screen.findByText('Carlos Souza Teste')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar pelo paciente' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+  });
+
+  it('na demonstração, "Confirmar pelo paciente" muda o status só na tela', () => {
+    vi.mocked(emModoStandalone).mockReturnValue(true);
+    renderizarAgenda();
 
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar pelo paciente' }));
-    expect(screen.getByText('Confirmado')).toBeInTheDocument();
+    expect(screen.getAllByText('Confirmado').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('status')).toHaveTextContent('Agendamento confirmado pelo paciente.');
   });
 
-  it('abre o modal de novo encaixe e exige o motivo antes de confirmar', () => {
+  it('com dados reais, "Fazer encaixe" fica desabilitado até o encaixe gravar na API (DS-52)', () => {
+    renderizarAgenda();
+
+    const botao = screen.getByRole('button', { name: 'Fazer encaixe' });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAttribute('title', 'O encaixe ainda não está disponível (DS-52).');
+  });
+
+  it('na demonstração, abre o modal de novo encaixe e exige o motivo antes de confirmar', () => {
+    vi.mocked(emModoStandalone).mockReturnValue(true);
     const showPicker = vi.fn();
     Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
       configurable: true,
@@ -346,6 +395,65 @@ describe('AgendaPage', () => {
     expect(screen.queryByText('Nenhuma disponibilidade cadastrada')).not.toBeInTheDocument();
   });
 
+  it('identifica o paciente que escolheu o remoto, com o selo e o link da sala (US-10)', async () => {
+    const base = {
+      fim: '2026-11-23T17:30:00.000Z',
+      profissional: { id: 'prof-1' },
+      servico: { id: 'service-1' },
+      clinica: { id: 'clinic-1' },
+      tipoAtendimento: 'CONSULTA',
+    };
+    vi.mocked(agendaControllerObter).mockResolvedValueOnce({
+      status: 200,
+      data: {
+        data: '2026-11-23',
+        temDisponibilidade: true,
+        horarios: [
+          {
+            ...base,
+            inicio: '2026-11-23T17:00:00.000Z',
+            modalidade: 'REMOTO',
+            slotId: 'slot-remoto',
+            agendamento: {
+              id: '00000000-0000-4000-a000-0000000009b1',
+              status: 'AGENDADO',
+              paciente: { id: '00000000-0000-4000-a000-000000000021' },
+              tipoAtendimento: 'CONSULTA',
+              linkSalaVirtual: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-9',
+            },
+          },
+          {
+            ...base,
+            inicio: '2026-11-23T12:00:00.000Z',
+            fim: '2026-11-23T12:30:00.000Z',
+            modalidade: 'PRESENCIAL',
+            slotId: 'slot-presencial',
+            agendamento: {
+              id: '00000000-0000-4000-a000-0000000009b2',
+              status: 'AGENDADO',
+              paciente: { id: '00000000-0000-4000-a000-000000000022' },
+              tipoAtendimento: 'CONSULTA',
+              linkSalaVirtual: null,
+            },
+          },
+        ],
+      },
+      headers: new Headers(),
+    });
+    renderizarAgenda();
+
+    const remoto = (await screen.findByRole('link', { name: 'Luana Teste Silva' })).closest('article') as HTMLElement;
+    expect(within(remoto).getByText('Remoto')).toBeInTheDocument();
+    expect(within(remoto).getByRole('link', { name: /Entrar na sala virtual/ })).toHaveAttribute(
+      'href',
+      'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-9',
+    );
+    const presenciais = screen.getAllByRole('article').filter((a) => a !== remoto);
+    expect(presenciais).toHaveLength(1);
+    expect(within(presenciais[0]).queryByText('Remoto')).not.toBeInTheDocument();
+    expect(within(presenciais[0]).queryByRole('link', { name: /Entrar na sala/ })).not.toBeInTheDocument();
+  });
+
   it('dia real sem disponibilidade e sem agendamentos mostra o estado vazio, e não a agenda de demonstração', async () => {
     vi.mocked(agendaControllerObter).mockResolvedValueOnce(
       respostaDaAgenda({ data: '2026-11-23', temDisponibilidade: false, horarios: [] }),
@@ -424,26 +532,6 @@ describe('AgendaPage', () => {
 
     await screen.findByText('Carlos Souza Teste');
     expect(agendaControllerObter).toHaveBeenCalledWith({ data: '2026-10-06', profissionalId: undefined });
-  });
-
-  it('cancelar depois de "Confirmar pelo paciente" mostra Cancelado, e não o status só de tela', async () => {
-    vi.mocked(cancelarAgendamentoControllerCancelar).mockResolvedValueOnce({
-      status: 200,
-      data: { id: 'appointment-1', status: 'CANCELADO' } as never,
-      headers: new Headers(),
-    });
-    renderizarAgenda();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar pelo paciente' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
-    fireEvent.click(screen.getByLabelText('Paciente pediu'));
-    fireEvent.change(screen.getByLabelText('Motivo do cancelamento'), { target: { value: 'Imprevisto pessoal' } });
-    // O refetch não volta: vale o estado devolvido pelo cancelamento.
-    vi.mocked(agendaControllerObter).mockReturnValueOnce(new Promise(() => {}));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }));
-
-    expect(await screen.findByText('Cancelado')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Cancelar' })).not.toBeInTheDocument();
   });
 
   it('mostra o sábado como "SÁB." no cabeçalho do dia', async () => {

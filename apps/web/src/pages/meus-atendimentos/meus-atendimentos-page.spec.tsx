@@ -11,6 +11,7 @@ import { MeusAtendimentosPage } from './meus-atendimentos-page';
 vi.mock('@/hooks/use-perfil', () => ({ usePerfil: vi.fn() }));
 
 vi.mock('@/lib/api-client', () => ({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
   agendaControllerObter: vi.fn(),
   atendimentoControllerIniciar: vi.fn(),
   atendimentoControllerEncerrar: vi.fn(),
@@ -221,7 +222,8 @@ describe('MeusAtendimentosPage (T08, US-06)', () => {
     renderizar();
 
     const linhaRemota = within(await screen.findByRole('link', { name: 'Carlos Souza Teste' }).then((l) => l.closest('li') as HTMLElement));
-    expect(linhaRemota.getByText(/· Remoto/)).toBeInTheDocument();
+    expect(linhaRemota.getByText('Remoto')).toBeInTheDocument();
+    expect(within(linhaDe('Luana Teste Silva')).queryByText('Remoto')).not.toBeInTheDocument();
     expect(linhaRemota.getByRole('link', { name: /Entrar na sala/ })).toHaveAttribute('href', 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1');
     expect(within(linhaDe('Luana Teste Silva')).queryByRole('link', { name: /Entrar na sala/ })).not.toBeInTheDocument();
   });

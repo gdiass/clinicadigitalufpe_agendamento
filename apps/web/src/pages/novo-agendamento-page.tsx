@@ -21,11 +21,12 @@ import {
   formatarHora,
   mensagemDoErro,
   nomePaciente,
-  PACIENTES_DO_CADASTRO_DEMO,
   textoModalidade,
   textoTipoAtendimento,
 } from './agendamento-detalhe/formatacao';
+import { usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
 import { LinkSalaVirtual } from './agendamento-detalhe/sala-virtual';
+import { useAgora } from './agendamento-detalhe/use-agora';
 import './novo-agendamento-page.css';
 
 const TIPOS_DE_ATENDIMENTO: TipoAtendimento[] = ['CONSULTA', 'AVALIACAO', 'PROCEDIMENTO', 'RETORNO'];
@@ -75,7 +76,7 @@ export function NovoAgendamentoPage() {
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
-  const [pacienteId, setPacienteId] = useState(PACIENTES_DO_CADASTRO_DEMO[0].id);
+  const [pacienteEscolhido, setPacienteEscolhido] = useState(searchParams.get('paciente') ?? '');
   const [profissionalEscolhido, setProfissionalEscolhido] = useState(searchParams.get('profissional') ?? '');
   const [data, setData] = useState(searchParams.get('data') || diaNaClinica(new Date()));
   const [modalidade, setModalidade] = useState<Modalidade>(() => {
@@ -106,6 +107,14 @@ export function NovoAgendamentoPage() {
     },
   });
 
+  // Pacientes vêm do Cadastro, inclusive os cadastrados agora pela recepção na tela de Pacientes.
+  const pacientesQuery = usePacientesDoCadastro();
+  const pacientes = pacientesQuery.data ?? [];
+  const pacienteId = pacientes.some((p) => p.id === pacienteEscolhido) ? pacienteEscolhido : (pacientes[0]?.id ?? '');
+  const nomesRepetidos = new Set(
+    pacientes.map((p) => p.nome).filter((nome, indice, nomes) => nomes.indexOf(nome) !== indice),
+  );
+
   const profissionais = profissionaisQuery.data ?? [];
   const profissionalId = profissionais.some((p) => p.id === profissionalEscolhido)
     ? profissionalEscolhido
@@ -122,13 +131,22 @@ export function NovoAgendamentoPage() {
   });
 
   const slots = useMemo(() => slotsDoDia(agendaQuery.data?.horarios ?? []), [agendaQuery.data]);
+  // Horário que já começou não pode ser marcado (a API recusa com HORARIO_JA_PASSOU).
+  const agora = useAgora();
+  const jaPassou = (horario: HorarioDaAgendaDto) => new Date(horario.inicio).getTime() <= agora.getTime();
 
   // O link "Agendar neste horário" da agenda traz o início do slot em ?hora=; seleciona-o uma vez.
-  const slotDaUrl = inicioDaUrl ? slots.find(({ horario, ocupado }) => !ocupado && horario.inicio === inicioDaUrl) : undefined;
+  const slotDaUrl = inicioDaUrl
+    ? slots.find(({ horario, ocupado }) => !ocupado && !jaPassou(horario) && horario.inicio === inicioDaUrl)
+    : undefined;
   const slotSelecionadoId = slotEscolhido ?? slotDaUrl?.horario.slotId ?? null;
-  const selecionado = slots.find(({ horario }) => horario.slotId === slotSelecionadoId && !ocupaOSlot(horario));
+  const selecionado = slots.find(
+    ({ horario }) => horario.slotId === slotSelecionadoId && !ocupaOSlot(horario) && !jaPassou(horario),
+  );
   const modalidadeIncompativel = selecionado ? selecionado.horario.modalidade !== modalidade : false;
-  const ofereceRemoto = slots.some(({ horario, ocupado }) => !ocupado && horario.modalidade === 'REMOTO');
+  const ofereceRemoto = slots.some(
+    ({ horario, ocupado }) => !ocupado && !jaPassou(horario) && horario.modalidade === 'REMOTO',
+  );
 
   const criarMutacao = useMutation({
     mutationFn: async (): Promise<AgendamentoDto> => {
@@ -234,10 +252,27 @@ export function NovoAgendamentoPage() {
           <label className="novo-agendamento-field">
             <span>Paciente</span>
             <span className="novo-agendamento-select">
-              <select aria-label="Paciente" value={pacienteId} onChange={(event) => setPacienteId(event.target.value)}>
-                {PACIENTES_DO_CADASTRO_DEMO.map((paciente) => (
+              <select
+                aria-label="Paciente"
+                value={pacienteId}
+                disabled={pacientes.length === 0}
+                onChange={(event) => setPacienteEscolhido(event.target.value)}
+              >
+                {pacientes.length === 0 && (
+                  <option value="">
+                    {pacientesQuery.isLoading
+                      ? 'Carregando pacientes...'
+                      : pacientesQuery.isError
+                        ? 'Não foi possível carregar os pacientes'
+                        : 'Nenhum paciente no Cadastro'}
+                  </option>
+                )}
+                {pacientes.map((paciente) => (
                   <option key={paciente.id} value={paciente.id}>
-                    {paciente.nome}
+                    {/* Homônimos: a data de nascimento distingue quem é quem. */}
+                    {nomesRepetidos.has(paciente.nome)
+                      ? `${paciente.nome} · nasc. ${paciente.dataNascimento.split('-').reverse().join('/')}`
+                      : paciente.nome}
                   </option>
                 ))}
               </select>
@@ -375,18 +410,19 @@ export function NovoAgendamentoPage() {
               {slots.map(({ horario, ocupado }) => {
                 const hora = formatarHora(horario.inicio);
                 const ativo = horario.slotId === selecionado?.horario.slotId;
+                const passou = !ocupado && jaPassou(horario);
                 const outraModalidade = horario.modalidade !== modalidade;
                 const classes = ['novo-agendamento-slot'];
                 if (ativo) classes.push('selecionado');
-                else if (ocupado) classes.push('ocupado');
+                else if (ocupado || passou) classes.push('ocupado');
                 else if (outraModalidade) classes.push('outra-modalidade');
                 return (
                   <button
                     key={horario.slotId}
                     type="button"
-                    disabled={ocupado}
+                    disabled={ocupado || passou}
                     aria-pressed={ativo}
-                    aria-label={`${hora} ${textoModalidade(horario.modalidade)} ${ocupado ? 'ocupado' : 'livre'}`}
+                    aria-label={`${hora} ${textoModalidade(horario.modalidade)} ${ocupado ? 'ocupado' : passou ? 'encerrado' : 'livre'}`}
                     className={classes.join(' ')}
                     title={`${nomeDoServico(horario.servico.id)} · ${textoModalidade(horario.modalidade)}`}
                     onClick={() => {
@@ -395,7 +431,7 @@ export function NovoAgendamentoPage() {
                     }}
                   >
                     <strong>{hora}</strong>
-                    <span>{ocupado ? '× Ocupado' : ativo ? '✓ Selecionado' : '✓ Livre'}</span>
+                    <span>{ocupado ? '× Ocupado' : passou ? '— Já passou' : ativo ? '✓ Selecionado' : '✓ Livre'}</span>
                     <span className="novo-agendamento-slot-modalidade">{textoModalidade(horario.modalidade)}</span>
                   </button>
                 );

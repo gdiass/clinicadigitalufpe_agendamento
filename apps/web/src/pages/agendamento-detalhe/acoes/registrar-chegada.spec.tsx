@@ -10,6 +10,7 @@ import { ACOES_DO_DETALHE } from './index';
 import { DICA_REMOTO, MOTIVO_FORA_DO_DIA } from './registrar-chegada';
 
 vi.mock('@/lib/api-client', () => ({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
   agendamentosControllerObter: vi.fn(),
   registrarChegadaControllerRegistrar: vi.fn(),
   cadastroControllerListarProfissionais: vi.fn().mockResolvedValue({ status: 200, data: [] }),

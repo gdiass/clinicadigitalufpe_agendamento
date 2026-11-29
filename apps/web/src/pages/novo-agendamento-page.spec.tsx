@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   agendaControllerObter,
+  cadastroControllerListarPacientes,
   criarAgendamentoControllerCriar,
 } from '@/lib/api-client';
 import type { HorarioDaAgendaDto, Modalidade } from '@/lib/api-client/models';
@@ -18,6 +19,14 @@ const DIA = '2026-10-07';
 const LINK = 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-novo';
 
 vi.mock('@/lib/api-client', () => ({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({
+    status: 200,
+    data: [
+      { id: '00000000-0000-4000-a000-000000000020', nome: 'Carlos Souza Teste', dataNascimento: '1985-03-12' },
+      { id: '00000000-0000-4000-a000-000000000021', nome: 'Luana Teste Silva', dataNascimento: '1992-07-25' },
+      { id: '00000000-0000-4000-a000-000000000022', nome: 'Maria Teste Oliveira', dataNascimento: '1978-11-03' },
+    ],
+  }),
   agendaControllerObter: vi.fn(),
   criarAgendamentoControllerCriar: vi.fn(),
   cadastroControllerListarProfissionais: vi.fn().mockResolvedValue({
@@ -84,7 +93,14 @@ function renderizar(url = `/schedules/new?data=${DIA}`) {
 const confirmar = () => screen.getByRole('button', { name: 'Confirmar agendamento' });
 
 describe('NovoAgendamentoPage (T03)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
+    // "Agora" antes do dia da agenda dos testes, para os horários de DIA ainda não terem passado.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-01T12:00:00.000Z'));
     vi.mocked(criarAgendamentoControllerCriar).mockReset();
     agendaCom([
       horario('09:00', 'PRESENCIAL'),
@@ -121,6 +137,7 @@ describe('NovoAgendamentoPage (T03)', () => {
     });
     renderizar();
 
+    await screen.findByRole('option', { name: 'Luana Teste Silva' });
     fireEvent.change(screen.getByLabelText('Paciente'), { target: { value: LUANA } });
     fireEvent.change(screen.getByLabelText('Tipo de atendimento'), { target: { value: 'AVALIACAO' } });
     fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: '  Dor no joelho  ' } });
@@ -306,5 +323,74 @@ describe('NovoAgendamentoPage (T03)', () => {
     renderizar();
 
     expect(await screen.findByText('Este profissional não tem disponibilidade neste dia.')).toBeInTheDocument();
+  });
+
+  describe('pacientes do Cadastro', () => {
+    it('lista os pacientes que vêm do Cadastro, inclusive um recém-cadastrado', async () => {
+      vi.mocked(cadastroControllerListarPacientes).mockResolvedValueOnce({
+        status: 200,
+        data: [
+          { id: CARLOS, nome: 'Carlos Souza Teste', dataNascimento: '1985-03-12' },
+          { id: 'novo-paciente', nome: 'Joana Pereira', dataNascimento: '1990-05-12' },
+        ],
+        headers: new Headers(),
+      });
+      renderizar();
+
+      expect(await screen.findByRole('option', { name: 'Joana Pereira' })).toBeInTheDocument();
+    });
+
+    it('já vem com o paciente da URL (?paciente=) escolhido, vindo do "Agendar" da tela de Pacientes', async () => {
+      renderizar(`/schedules/new?data=${DIA}&paciente=${LUANA}`);
+
+      await screen.findByRole('option', { name: 'Luana Teste Silva' });
+      expect(screen.getByLabelText('Paciente')).toHaveValue(LUANA);
+    });
+
+    it('diferencia homônimos pela data de nascimento', async () => {
+      vi.mocked(cadastroControllerListarPacientes).mockResolvedValueOnce({
+        status: 200,
+        data: [
+          { id: 'maria-1', nome: 'Maria Teste Oliveira', dataNascimento: '1978-11-03' },
+          { id: 'maria-2', nome: 'Maria Teste Oliveira', dataNascimento: '2001-02-18' },
+        ],
+        headers: new Headers(),
+      });
+      renderizar();
+
+      expect(await screen.findByRole('option', { name: 'Maria Teste Oliveira · nasc. 03/11/1978' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'Maria Teste Oliveira · nasc. 18/02/2001' })).toBeInTheDocument();
+    });
+
+    it('sem pacientes no Cadastro, não deixa confirmar', async () => {
+      vi.mocked(cadastroControllerListarPacientes).mockResolvedValueOnce({ status: 200, data: [], headers: new Headers() });
+      renderizar();
+
+      expect(await screen.findByRole('option', { name: 'Nenhum paciente no Cadastro' })).toBeInTheDocument();
+      fireEvent.click(await screen.findByRole('button', { name: '09:00 Presencial livre' }));
+      expect(confirmar()).toBeDisabled();
+    });
+  });
+
+  describe('horário que já passou', () => {
+    it('mostra "Já passou", não deixa escolher e não deixa confirmar', async () => {
+      vi.setSystemTime(new Date(`${DIA}T12:15:00.000Z`)); // 09:15 em Recife: 09:00 já começou, 14:00 não
+      renderizar();
+
+      const nove = await screen.findByRole('button', { name: '09:00 Presencial encerrado' });
+      expect(nove).toBeDisabled();
+      expect(nove).toHaveTextContent('Já passou');
+      fireEvent.click(nove);
+      expect(confirmar()).toBeDisabled();
+      expect(screen.getByRole('button', { name: '14:00 Remoto livre' })).toBeEnabled();
+    });
+
+    it('ignora o ?hora= da URL quando esse horário já passou', async () => {
+      vi.setSystemTime(new Date(`${DIA}T12:15:00.000Z`));
+      renderizar(`/schedules/new?data=${DIA}&hora=${encodeURIComponent(`${DIA}T12:00:00.000Z`)}`);
+
+      expect(await screen.findByRole('button', { name: '09:00 Presencial encerrado' })).toHaveAttribute('aria-pressed', 'false');
+      expect(confirmar()).toBeDisabled();
+    });
   });
 });

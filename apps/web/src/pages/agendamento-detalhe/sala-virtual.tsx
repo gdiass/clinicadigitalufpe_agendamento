@@ -1,4 +1,6 @@
 import { Video } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import type { Modalidade } from '@/lib/api-client/models';
 import './sala-virtual.css';
 
 /**
@@ -12,5 +14,16 @@ export function LinkSalaVirtual({ link, rotulo = 'Entrar na sala virtual' }: { l
       {rotulo}
       <span className="sr-only"> (abre em nova aba)</span>
     </a>
+  );
+}
+
+/** Selo que identifica, na agenda (T01) e em Meus atendimentos (T08), o paciente que escolheu o remoto (US-10). */
+export function SeloRemoto({ modalidade, className }: { modalidade: Modalidade; className?: string }) {
+  if (modalidade !== 'REMOTO') return null;
+  return (
+    <Badge variant="default" className={`gap-1 border border-info-line ${className ?? ''}`}>
+      <Video size={12} aria-hidden="true" />
+      Remoto
+    </Badge>
   );
 }

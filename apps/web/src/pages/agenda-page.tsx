@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/state-feedback';
 import { usePerfil } from '@/hooks/use-perfil';
+import { usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
 import {
   agendaControllerObter,
   cadastroControllerListarProfissionais,
@@ -33,6 +34,8 @@ import {
   STATUS_QUE_ACEITAM_CANCELAMENTO,
   validarCancelamento,
 } from './agendamento-detalhe/acoes/cancelar';
+import { LinkSalaVirtual, SeloRemoto } from './agendamento-detalhe/sala-virtual';
+import { useAgora } from './agendamento-detalhe/use-agora';
 import './agenda-page.css';
 
 type StatusLocal = StatusAgendamento;
@@ -67,6 +70,13 @@ function formatarDataCompleta(data: string) {
   }).format(new Date(ano, mes - 1, dia));
 }
 
+/** Duração (minutos) das consultas do profissional, pela primeira linha com slot; null se não houver. */
+function duracaoDaConsulta(horarios: HorarioDaAgendaDto[]): number | null {
+  const comSlot = horarios.find((horario) => horario.slotId !== null);
+  if (!comSlot) return null;
+  return Math.round((new Date(comSlot.fim).getTime() - new Date(comSlot.inicio).getTime()) / 60_000);
+}
+
 function formatarCancelamentoDetalhe(inicio: string) {
   return `${formatarData(inicio)}, às ${formatarHora(inicio)}`;
 }
@@ -84,6 +94,7 @@ function abrirCalendario(input: HTMLInputElement) {
 }
 
 export function AgendaPage() {
+  usePacientesDoCadastro(); // nomes dos pacientes do Cadastro, inclusive os recém-cadastrados
   const navigate = useNavigate();
   const { perfil, profissionalId, isLoading: perfilLoading } = usePerfil();
   const [dataAgenda, setDataAgenda] = useState(hojeNaClinica);
@@ -145,11 +156,9 @@ export function AgendaPage() {
     { id: 'ana-paula-mendes', nome: 'Ana Paula Mendes' },
   ];
 
-  useEffect(() => {
-    if (perfil === 'PROFISSIONAL' && profissionalId) {
-      setProfissionalSelecionado(profissionalId);
-    }
-  }, [perfil, profissionalId]);
+  // O profissional só vê a própria agenda: o filtro vem do perfil, nunca de uma escolha na tela.
+  const profissionalDoFiltro = perfil === 'PROFISSIONAL' ? (profissionalId ?? '') : profissionalSelecionado;
+  const agora = useAgora();
 
   useEffect(() => {
     if (!modalEncaixeAberto && !modalCancelamento) return;
@@ -187,15 +196,17 @@ export function AgendaPage() {
   });
 
   const agendaQuery = useQuery({
-    queryKey: ['agenda', dataAgenda, profissionalSelecionado || null],
+    queryKey: ['agenda', dataAgenda, profissionalDoFiltro || null],
     queryFn: async () => {
       const response = await agendaControllerObter({
         data: dataAgenda,
-        profissionalId: profissionalSelecionado || undefined,
+        profissionalId: profissionalDoFiltro || undefined,
       });
       if (response.status === 200) return response.data;
       throw response.data;
     },
+    // Espera o perfil: sem isso o profissional veria, por um instante, a agenda de todos.
+    enabled: !perfilLoading,
   });
 
   const modoStandalone = emModoStandalone();
@@ -424,6 +435,9 @@ export function AgendaPage() {
           size="md"
           className="agenda-primary-action"
           onClick={abrirModalEncaixe}
+          // [DS-52] O encaixe ainda não grava na API: fica só na demonstração, para não fingir que salvou.
+          disabled={!usarDemonstracao}
+          title={usarDemonstracao ? undefined : 'O encaixe ainda não está disponível (DS-52).'}
         >
           <Plus className="h-4 w-4" />
           Fazer encaixe
@@ -485,7 +499,10 @@ export function AgendaPage() {
                 aria-label="Data da agenda"
                 type="date"
                 value={dataAgenda}
-                onChange={(event) => setDataAgenda(event.target.value)}
+                onChange={(event) => {
+                  // Apagar a data no seletor manda "": mantém o dia atual em vez de pedir uma agenda inválida.
+                  if (event.target.value) setDataAgenda(event.target.value);
+                }}
                 onClick={(event) => abrirCalendario(event.currentTarget)}
                 className="absolute inset-0 z-20 h-11 w-full cursor-pointer opacity-0"
                 style={{ paddingRight: '30px', color: 'transparent', WebkitTextFillColor: 'transparent', height: '44px' }}
@@ -498,7 +515,7 @@ export function AgendaPage() {
             <span className="mb-1.5 block text-xs font-bold text-heading">Profissional</span>
             <span className="relative block">
               <select
-                value={profissionalSelecionado}
+                value={profissionalDoFiltro}
                 onChange={(event) => setProfissionalSelecionado(event.target.value)}
                 disabled={perfil === 'PROFISSIONAL' || perfilLoading}
                 className="h-11 w-full appearance-none rounded-lg border border-line-strong bg-surface px-3 pr-9 text-sm font-medium text-heading disabled:cursor-not-allowed disabled:opacity-70"
@@ -590,7 +607,8 @@ export function AgendaPage() {
                       <span className="font-normal text-body"> - {servicoNome}</span>
                     </h2>
                     <p className="agenda-professional-time">
-                      {formatarHora(primeiro.inicio)} às {formatarHora(ultimo.fim)} · consultas de 60 minutos
+                      {formatarHora(primeiro.inicio)} às {formatarHora(ultimo.fim)}
+                      {duracaoDaConsulta(horarios) && ` · consultas de ${duracaoDaConsulta(horarios)} minutos`}
                     </p>
                   </div>
                   {temEncaixe && (
@@ -617,6 +635,7 @@ export function AgendaPage() {
                         const agendamento = horario.agendamento;
 
                         if (!agendamento) {
+                          const jaPassou = new Date(horario.inicio).getTime() <= agora.getTime();
                           return (
                             <div
                               key={`${horario.inicio}-${horario.slotId ?? 'livre'}`}
@@ -629,23 +648,27 @@ export function AgendaPage() {
                                 <span aria-hidden="true">✓</span>&nbsp; Livre
                               </Badge>
                               <span className="text-base font-medium text-heading">
-                                Disponível para agendamento
+                                {jaPassou
+                                  ? 'Horário encerrado'
+                                  : 'Disponível para agendamento'}
                               </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  navigate(
-                                    `/schedules/new?profissional=${encodeURIComponent(
-                                      horario.profissional.id,
-                                    )}&data=${encodeURIComponent(dataAgenda)}&hora=${encodeURIComponent(
-                                      horario.inicio,
-                                    )}&modalidade=${horario.modalidade}`,
-                                  )
-                                }
-                                className="ml-1 text-xs font-bold text-brand-text underline underline-offset-2"
-                              >
-                                Agendar neste horário
-                              </button>
+                              {!jaPassou && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    navigate(
+                                      `/schedules/new?profissional=${encodeURIComponent(
+                                        horario.profissional.id,
+                                      )}&data=${encodeURIComponent(dataAgenda)}&hora=${encodeURIComponent(
+                                        horario.inicio,
+                                      )}&modalidade=${horario.modalidade}`,
+                                    )
+                                  }
+                                  className="ml-1 text-xs font-bold text-brand-text underline underline-offset-2"
+                                >
+                                  Agendar neste horário
+                                </button>
+                              )}
                             </div>
                           );
                         }
@@ -682,15 +705,22 @@ export function AgendaPage() {
                                   {status === 'CONFIRMADO' && <span aria-hidden="true">✓ </span>}
                                   {textoStatus(status)}
                                 </Badge>
+                                <SeloRemoto modalidade={horario.modalidade} className="px-2 py-0.5 text-[10px]" />
                               </div>
                               <p className="mt-1.5 text-sm text-muted">
                                 {textoTipoAtendimento(agendamento.tipoAtendimento)}
                               </p>
+                              {agendamento.linkSalaVirtual && (
+                                <div className="mt-1.5">
+                                  <LinkSalaVirtual link={agendamento.linkSalaVirtual} />
+                                </div>
+                              )}
                             </div>
 
                             {STATUS_QUE_ACEITAM_CANCELAMENTO.includes(status) && (
                                 <div className="agenda-appointment-actions">
-                                  {podeConfirmar && status === 'AGENDADO' && (
+                                  {/* [DS-40] A confirmação ainda não grava na API: só na demonstração. */}
+                                  {podeConfirmar && status === 'AGENDADO' && agendamento.id.startsWith('demo-') && (
                                     <Button
                                       variant="outline"
                                       size="sm"

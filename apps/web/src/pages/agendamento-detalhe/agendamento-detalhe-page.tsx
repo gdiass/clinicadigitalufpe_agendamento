@@ -25,6 +25,7 @@ import {
   textoTipoAtendimento,
   varianteStatus,
 } from './formatacao';
+import { usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
 
 export function chaveDoAgendamento(id: string) {
   return ['agendamento', id] as const;
@@ -157,6 +158,7 @@ function AreaDeAcoes({
 
 /** T05 — Detalhe do agendamento: estado, dados, histórico e as ações liberadas pelo estado. */
 export function AgendamentoDetalhePage({ acoes = ACOES_DO_DETALHE }: { acoes?: AcaoDoDetalhe[] }) {
+  usePacientesDoCadastro(); // nomes dos pacientes do Cadastro, inclusive os recém-cadastrados
   const { id = '' } = useParams();
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<Feedback>(null);
