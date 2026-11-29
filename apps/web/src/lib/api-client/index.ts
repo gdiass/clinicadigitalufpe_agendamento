@@ -500,8 +500,8 @@ export const getCriarAgendamentoControllerCriarUrl = () => {
 }
 
 /**
- * Marca o paciente no slot escolhido. Profissional, serviço, clínica, modalidade e horário vêm do slot. O agendamento nasce AGENDADO, com o usuário do Shell como responsável no histórico.
- * @summary Agendar atendimento em horário livre (US-03)
+ * Marca o paciente no slot escolhido. Profissional, serviço, clínica, modalidade e horário vêm do slot. Se o corpo trouxer modalidade, ela precisa ser a que o horário oferece. No REMOTO, o Telessaúde cria a sala virtual e o link sai em salaVirtual. O agendamento nasce AGENDADO, com o usuário do Shell como responsável no histórico.
+ * @summary Agendar atendimento em horário livre (US-03, US-10)
  */
 export const criarAgendamentoControllerCriar = async (criarAgendamentoDto: CriarAgendamentoDto, options?: Parameters<typeof customFetch>[1]): Promise<criarAgendamentoControllerCriarResponse> => {
 

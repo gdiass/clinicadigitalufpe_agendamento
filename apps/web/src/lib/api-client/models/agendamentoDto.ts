@@ -8,6 +8,7 @@
 import type { HistoricoStatusDto } from './historicoStatusDto';
 import type { Modalidade } from './modalidade';
 import type { ReferenciaCadastroDto } from './referenciaCadastroDto';
+import type { SalaVirtualDto } from './salaVirtualDto';
 import type { SlotDoAgendamentoDto } from './slotDoAgendamentoDto';
 import type { StatusAgendamento } from './statusAgendamento';
 import type { TipoAtendimento } from './tipoAtendimento';
@@ -38,6 +39,11 @@ export interface AgendamentoDto {
      * @nullable
      */
   slot: SlotDoAgendamentoDto | null;
+  /**
+     * Sala virtual do Telessaúde; só no REMOTO, null no PRESENCIAL
+     * @nullable
+     */
+  salaVirtual: SalaVirtualDto | null;
   /**
      * Motivo do atendimento
      * @nullable

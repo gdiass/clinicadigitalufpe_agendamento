@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Modalidade, Prisma, StatusAgendamento, TipoAtendimento } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CadastroProvider } from '../../cadastro/cadastro.provider';
+import type { TelessaudeProvider } from '../../telessaude/telessaude.provider';
 import { PrismaService } from '../../prisma/prisma.service';
 import { INCLUDE_DETALHE } from '../agendamento-detalhe';
 import { STATUS_QUE_LIBERAM_SLOT } from '../ocupacao-slot';
@@ -10,6 +11,7 @@ import {
   CODIGO_HORARIO_INDISPONIVEL,
   CriarAgendamentoService,
   ehSlotJaOcupadoNoBanco,
+  MENSAGEM_MODALIDADE_INDISPONIVEL,
   MAXIMO_DE_SUGESTOES,
   mensagemConflitoPaciente,
 } from './criar-agendamento.service';
@@ -57,6 +59,8 @@ function agendamentoCriado() {
     motivoCancelamento: null,
     canceladoPorId: null,
     agendamentoOrigemId: null,
+    salaVirtualId: null,
+    linkSalaVirtual: null,
     createdAt: agora,
     updatedAt: agora,
     slot: { id: SLOT.id, inicio: SLOT.inicio, fim: SLOT.fim },
@@ -87,6 +91,7 @@ describe('CriarAgendamentoService', () => {
   let service: CriarAgendamentoService;
   let prisma: any;
   let cadastro: { obterPaciente: ReturnType<typeof vi.fn> };
+  let telessaude: { criarSala: ReturnType<typeof vi.fn> };
   let ordemDasChamadas: string[];
 
   beforeEach(() => {
@@ -110,9 +115,16 @@ describe('CriarAgendamentoService', () => {
       $transaction: vi.fn((cb) => cb(prisma)),
     };
     cadastro = { obterPaciente: vi.fn().mockResolvedValue({ id: PACIENTE_ID, nome: 'Carlos Souza Teste' }) };
+    telessaude = {
+      criarSala: vi.fn().mockImplementation(async ({ agendamentoId }: { agendamentoId: string }) => {
+        ordemDasChamadas.push('criarSala');
+        return { id: `sala-${agendamentoId}`, link: `https://telessaude.test/sala-${agendamentoId}` };
+      }),
+    };
     service = new CriarAgendamentoService(
       prisma as unknown as PrismaService,
       cadastro as unknown as CadastroProvider,
+      telessaude as unknown as TelessaudeProvider,
     );
   });
 
@@ -121,12 +133,15 @@ describe('CriarAgendamentoService', () => {
 
     expect(prisma.agendamento.create).toHaveBeenCalledWith({
       data: {
+        id: expect.any(String),
         slotId: SLOT.id,
         pacienteId: PACIENTE_ID,
         profissionalId: 'prof-ana',
         servicoId: 'servico-fisio',
         clinicaId: 'clinica-1',
         modalidade: Modalidade.PRESENCIAL,
+        salaVirtualId: null,
+        linkSalaVirtual: null,
         inicio: SLOT.inicio,
         fim: SLOT.fim,
         tipoAtendimento: TipoAtendimento.AVALIACAO,
@@ -290,6 +305,98 @@ describe('CriarAgendamentoService', () => {
     prisma.agendamento.create.mockRejectedValue(falha);
 
     await expect(service.criar(DTO, RESPONSAVEL_ID)).rejects.toBe(falha);
+  });
+
+  describe('atendimento remoto (US-10)', () => {
+    const SLOT_REMOTO = { ...SLOT, disponibilidade: { ...SLOT.disponibilidade, modalidade: Modalidade.REMOTO } };
+
+    it('presencial não pede sala ao Telessaúde e grava a sala vazia', async () => {
+      await service.criar(DTO, RESPONSAVEL_ID);
+
+      expect(telessaude.criarSala).not.toHaveBeenCalled();
+      expect(prisma.agendamento.create.mock.calls[0][0].data).toMatchObject({
+        modalidade: Modalidade.PRESENCIAL,
+        salaVirtualId: null,
+        linkSalaVirtual: null,
+      });
+    });
+
+    it('em disponibilidade remota cria REMOTO com a sala virtual do Telessaúde, usando o mesmo id do agendamento', async () => {
+      prisma.slot.findUnique.mockResolvedValue(SLOT_REMOTO);
+
+      await service.criar({ ...DTO, modalidade: Modalidade.REMOTO }, RESPONSAVEL_ID);
+
+      const dados = prisma.agendamento.create.mock.calls[0][0].data;
+      expect(telessaude.criarSala).toHaveBeenCalledWith({
+        agendamentoId: dados.id,
+        pacienteId: PACIENTE_ID,
+        profissionalId: 'prof-ana',
+        inicio: SLOT.inicio,
+        fim: SLOT.fim,
+      });
+      expect(dados).toMatchObject({
+        modalidade: Modalidade.REMOTO,
+        salaVirtualId: `sala-${dados.id}`,
+        linkSalaVirtual: `https://telessaude.test/sala-${dados.id}`,
+      });
+    });
+
+    it('sem modalidade no pedido, vale a da disponibilidade (remota)', async () => {
+      prisma.slot.findUnique.mockResolvedValue(SLOT_REMOTO);
+
+      await service.criar(DTO, RESPONSAVEL_ID);
+
+      expect(prisma.agendamento.create.mock.calls[0][0].data.modalidade).toBe(Modalidade.REMOTO);
+      expect(telessaude.criarSala).toHaveBeenCalledTimes(1);
+    });
+
+    it('cria a sala só depois dos locks e das checagens de conflito', async () => {
+      prisma.slot.findUnique.mockResolvedValue(SLOT_REMOTO);
+
+      await service.criar(DTO, RESPONSAVEL_ID);
+
+      expect(ordemDasChamadas).toEqual(['lock:prof-ana', `lock:paciente:${PACIENTE_ID}`, 'criarSala', 'create']);
+      const ultimaChecagem = prisma.agendamento.findFirst.mock.invocationCallOrder[1];
+      expect(telessaude.criarSala.mock.invocationCallOrder[0]).toBeGreaterThan(ultimaChecagem);
+    });
+
+    it('não cria sala quando o horário está ocupado', async () => {
+      prisma.slot.findUnique.mockResolvedValue(SLOT_REMOTO);
+      prisma.agendamento.findFirst.mockResolvedValueOnce({ id: 'ocupante' });
+
+      await expect(service.criar(DTO, RESPONSAVEL_ID)).rejects.toBeInstanceOf(ConflictException);
+      expect(telessaude.criarSala).not.toHaveBeenCalled();
+    });
+
+    it('bloqueia REMOTO em disponibilidade só presencial com a mensagem da US-10, sem tocar no banco nem no Telessaúde', async () => {
+      const erro = await capturar(service.criar({ ...DTO, modalidade: Modalidade.REMOTO }, RESPONSAVEL_ID));
+
+      expect(erro).toBeInstanceOf(BadRequestException);
+      expect(erro.getResponse()).toEqual({
+        message: 'Este horário não oferece atendimento remoto.',
+        errors: { modalidade: ['Este horário não oferece atendimento remoto.'] },
+      });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(telessaude.criarSala).not.toHaveBeenCalled();
+    });
+
+    it('bloqueia PRESENCIAL em disponibilidade só remota', async () => {
+      prisma.slot.findUnique.mockResolvedValue(SLOT_REMOTO);
+
+      const erro = await capturar(service.criar({ ...DTO, modalidade: Modalidade.PRESENCIAL }, RESPONSAVEL_ID));
+
+      expect(erro).toBeInstanceOf(BadRequestException);
+      expect(erro.getResponse().errors).toEqual({ modalidade: [MENSAGEM_MODALIDADE_INDISPONIVEL.PRESENCIAL] });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('repassa a falha do Telessaúde sem criar o agendamento', async () => {
+      prisma.slot.findUnique.mockResolvedValue(SLOT_REMOTO);
+      telessaude.criarSala.mockRejectedValueOnce(new Error('Telessaúde fora do ar'));
+
+      await expect(service.criar(DTO, RESPONSAVEL_ID)).rejects.toThrow('Telessaúde fora do ar');
+      expect(prisma.agendamento.create).not.toHaveBeenCalled();
+    });
   });
 });
 

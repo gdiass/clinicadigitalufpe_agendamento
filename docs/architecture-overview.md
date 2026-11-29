@@ -179,6 +179,8 @@ A **criação de agendamento** (`POST /api/v1/agendamentos`, US-03, `apps/api/sr
 
 Quem criar agendamento por outro caminho (remarcação, encaixe) deve usar as mesmas travas, na mesma ordem.
 
+O **atendimento remoto** (US-10, DS-48/DS-49) usa a mesma rota. A modalidade é a da disponibilidade do slot: o corpo pode trazer `modalidade`, e se ela não for a que o horário oferece a API responde `400` com o campo em `errors.modalidade` ("Este horário não oferece atendimento remoto." ou "... presencial."), sem criar nada. No `REMOTO`, depois das checagens de conflito e ainda na transação, a API pede a sala ao **Telessaúde** (`apps/api/src/telessaude/`, interface `TelessaudeProvider`, escolhida por `TELESSAUDE_PROVIDER`; hoje só existe `mock`, que gera `https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-<id do agendamento>`). A sala fica em `agendamentos.sala_virtual_id` e `agendamentos.link_sala_virtual` (migration `20261129_agendamento_sala_virtual`, com o `CHECK agendamentos_sala_virtual_completa`: os dois juntos ou nenhum) e sai em `AgendamentoDto.salaVirtual` (`{ id, link }` ou `null`) e em `agenda.horarios[].agendamento.linkSalaVirtual`. No remoto, a chegada (`POST .../chegada`) representa a entrada do paciente na sessão [VALIDAR com o Time 08 se ela virá automática do Telessaúde].
+
 ---
 
 ## 📋 4. Catálogo Canônico de Endpoints da API
@@ -210,7 +212,7 @@ Quem criar agendamento por outro caminho (remarcação, encaixe) deve usar as me
 | `GET` | `/api/v1/cadastro/profissionais` | Shell (`ShellAuthGuard`) | `USER` | Lista os profissionais do Cadastro (filtros das telas da Agenda, DS-63) |
 | `GET` | `/api/v1/cadastro/servicos` | Shell (`ShellAuthGuard`) | `USER` | Lista os serviços do Cadastro (filtros das telas da Agenda, DS-63) |
 | `GET` | `/api/v1/cadastro/clinicas` | Shell (`ShellAuthGuard`) | `USER` | Lista as clínicas do Cadastro (filtros das telas da Agenda, DS-63) |    
-| `POST` | `/api/v1/agendamentos` | Shell (`ShellAuthGuard`) | `USER` | Agenda o paciente em um slot livre: nasce `AGENDADO`, com bloqueio de conflito do profissional e do paciente (US-03, DS-21) |
+| `POST` | `/api/v1/agendamentos` | Shell (`ShellAuthGuard`) | `USER` | Agenda o paciente em um slot livre: nasce `AGENDADO`, com bloqueio de conflito do profissional e do paciente (US-03, DS-21); no remoto confere a modalidade e cria a sala virtual do Telessaúde (US-10, DS-49) |
 | `GET` | `/api/v1/agendamentos/:id` | Shell (`ShellAuthGuard`) | `USER` | Detalhe do agendamento: estado, horários, slot, participantes e histórico de status (DS-74) |
 | `GET` | `/api/v1/agenda` | Shell (`ShellAuthGuard`) | `USER` | Agenda do dia: horários livres e agendamentos com estado, por data, profissional e serviço (US-12, DS-13) |
 | `POST` | `/api/v1/agendamentos/:id/chegada` | Shell (`ShellAuthGuard`) | `USER` | Registra a chegada (`CHEGOU`), só no dia do agendamento em Recife (US-05, DS-25) |

@@ -34,6 +34,7 @@ const CAMPOS_DO_DETALHE = [
   'origemDemanda',
   'paciente',
   'profissional',
+  'salaVirtual',
   'servico',
   'slot',
   'status',

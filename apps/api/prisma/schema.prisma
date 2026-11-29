@@ -136,6 +136,9 @@ model Agendamento {
   motivoCancelamento    String?            @map("motivo_cancelamento")
   canceladoPorId        String?            @map("cancelado_por_id") @db.Uuid
   agendamentoOrigemId   String?            @map("agendamento_origem_id") @db.Uuid
+  /// Sala virtual do Telessaúde (US-10). Preenchida só quando a modalidade é REMOTO.
+  salaVirtualId         String?            @map("sala_virtual_id")
+  linkSalaVirtual       String?            @map("link_sala_virtual")
   createdAt             DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt             DateTime           @updatedAt @map("updated_at") @db.Timestamptz
 

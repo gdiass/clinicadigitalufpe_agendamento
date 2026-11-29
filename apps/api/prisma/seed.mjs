@@ -46,6 +46,14 @@ const USUARIO_SHELL_ID = '00000000-0000-4000-a000-000000000040';
 // Disponibilidades
 const DISP_ANA_ID = '00000000-0000-4000-a000-000000000030';
 const DISP_RUI_ID = '00000000-0000-4000-a000-000000000031';
+// US-10 (DS-48): tarde remota da Dra. Ana, 14:00–16:00, para testar o atendimento remoto.
+const DISP_ANA_REMOTO_ID = '00000000-0000-4000-a000-000000000032';
+const SLOTS_ANA_REMOTO = [
+  ['00000000-0000-4000-a000-000000000120', '14:00', '14:30'],
+  ['00000000-0000-4000-a000-000000000121', '14:30', '15:00'],
+  ['00000000-0000-4000-a000-000000000122', '15:00', '15:30'],
+  ['00000000-0000-4000-a000-000000000123', '15:30', '16:00'],
+];
 
 // Slots – 8 por profissional (08:00–12:00, 30 min cada)
 // Dra. Ana Lima
@@ -164,6 +172,27 @@ async function main() {
     await client.query(gerarSlotsSQL(slotsAna, DISP_ANA_ID));
     await client.query(gerarSlotsSQL(slotsRui, DISP_RUI_ID));
     console.log('  ✅ Slots inseridos (16 total)');
+
+    // ── Tarde remota da Dra. Ana (US-10), sem agendamentos ────────────────
+    await client.query(`
+      INSERT INTO disponibilidades (id, profissional_id, clinica_id, servico_id, data, inicio, fim, modalidade, duracao_slot_min, created_at, updated_at)
+      VALUES ('${DISP_ANA_REMOTO_ID}', '${PROF_ANA_ID}', '${CLINICA_ID}', '${SERVICO_ID}', ${HOJE}, '14:00'::time, '16:00'::time, 'REMOTO', 30, now(), now())
+      ON CONFLICT (id) DO UPDATE SET
+        data       = EXCLUDED.data,
+        inicio     = EXCLUDED.inicio,
+        fim        = EXCLUDED.fim,
+        modalidade = EXCLUDED.modalidade,
+        updated_at = EXCLUDED.updated_at;
+    `);
+    await client.query(`
+      INSERT INTO slots (id, disponibilidade_id, inicio, fim, created_at, updated_at)
+      VALUES ${SLOTS_ANA_REMOTO.map(([id, inicio, fim]) => `('${id}', '${DISP_ANA_REMOTO_ID}', ${tsRecife(inicio)}, ${tsRecife(fim)}, now(), now())`).join(',\n             ')}
+      ON CONFLICT (id) DO UPDATE SET
+        inicio     = EXCLUDED.inicio,
+        fim        = EXCLUDED.fim,
+        updated_at = EXCLUDED.updated_at;
+    `);
+    console.log('  ✅ Tarde remota da Dra. Ana inserida (4 slots, 14:00–16:00)');
 
     // ── Agendamentos ──────────────────────────────────────────────────────
     // Carlos Souza Teste → slot Ana 08:00, AGENDADO

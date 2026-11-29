@@ -45,6 +45,7 @@ export * from './registrarChegadaDto';
 export * from './registrarFaltaDto';
 export * from './safeUserProfileDto';
 export * from './safeUserProfileDtoRole';
+export * from './salaVirtualDto';
 export * from './servicoDto';
 export * from './setUserStatusDto';
 export * from './slotDoAgendamentoDto';

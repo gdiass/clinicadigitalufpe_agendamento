@@ -18,4 +18,9 @@ export interface AgendamentoDaAgendaDto {
   paciente: ReferenciaCadastroDto;
   /** Tipo do atendimento */
   tipoAtendimento: TipoAtendimento;
+  /**
+     * Link da sala virtual do Telessaúde (US-10); só no REMOTO, null no PRESENCIAL
+     * @nullable
+     */
+  linkSalaVirtual: string | null;
 }

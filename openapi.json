@@ -500,7 +500,7 @@
     },
     "/api/v1/agendamentos": {
       "post": {
-        "description": "Marca o paciente no slot escolhido. Profissional, serviço, clínica, modalidade e horário vêm do slot. O agendamento nasce AGENDADO, com o usuário do Shell como responsável no histórico.",
+        "description": "Marca o paciente no slot escolhido. Profissional, serviço, clínica, modalidade e horário vêm do slot. Se o corpo trouxer modalidade, ela precisa ser a que o horário oferece. No REMOTO, o Telessaúde cria a sala virtual e o link sai em salaVirtual. O agendamento nasce AGENDADO, com o usuário do Shell como responsável no histórico.",
         "operationId": "CriarAgendamentoController_criar",
         "parameters": [],
         "requestBody": {
@@ -525,7 +525,7 @@
             }
           },
           "400": {
-            "description": "Dados inválidos, slot inexistente ou paciente fora do Cadastro",
+            "description": "Dados inválidos, slot inexistente, paciente fora do Cadastro ou modalidade que o horário não oferece",
             "content": {
               "application/json": {
                 "schema": {
@@ -555,7 +555,7 @@
             }
           }
         },
-        "summary": "Agendar atendimento em horário livre (US-03)",
+        "summary": "Agendar atendimento em horário livre (US-03, US-10)",
         "tags": [
           "agendamentos"
         ]
@@ -1780,6 +1780,25 @@
           "fim"
         ]
       },
+      "SalaVirtualDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador da sala no Telessaúde",
+            "example": "sala-3f0c2a52-8a43-4f61-9a8b-0d3b1f9b2c11"
+          },
+          "link": {
+            "type": "string",
+            "description": "Link de entrada na sala",
+            "example": "https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-3f0c2a52-8a43-4f61-9a8b-0d3b1f9b2c11"
+          }
+        },
+        "required": [
+          "id",
+          "link"
+        ]
+      },
       "HistoricoStatusDto": {
         "type": "object",
         "properties": {
@@ -1910,6 +1929,16 @@
               }
             ]
           },
+          "salaVirtual": {
+            "description": "Sala virtual do Telessaúde; só no REMOTO, null no PRESENCIAL",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SalaVirtualDto"
+              }
+            ]
+          },
           "motivo": {
             "type": "string",
             "description": "Motivo do atendimento",
@@ -1983,6 +2012,7 @@
           "clinica",
           "servico",
           "slot",
+          "salaVirtual",
           "motivo",
           "origemDemanda",
           "chegadaEm",
@@ -2016,6 +2046,15 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/TipoAtendimento"
+              }
+            ]
+          },
+          "modalidade": {
+            "description": "Modalidade pedida (US-10). Precisa ser a que a disponibilidade do slot oferece; sem o campo, vale a modalidade da disponibilidade.",
+            "example": "REMOTO",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Modalidade"
               }
             ]
           },
@@ -2327,13 +2366,19 @@
                 "$ref": "#/components/schemas/TipoAtendimento"
               }
             ]
+          },
+          "linkSalaVirtual": {
+            "type": "string",
+            "description": "Link da sala virtual do Telessaúde (US-10); só no REMOTO, null no PRESENCIAL",
+            "nullable": true
           }
         },
         "required": [
           "id",
           "status",
           "paciente",
-          "tipoAtendimento"
+          "tipoAtendimento",
+          "linkSalaVirtual"
         ]
       },
       "HorarioDaAgendaDto": {
