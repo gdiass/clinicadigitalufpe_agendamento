@@ -321,6 +321,7 @@ describe('AgendaPage', () => {
               status: 'CONFIRMADO',
               paciente: { id: '00000000-0000-4000-a000-000000000021' },
               tipoAtendimento: 'CONSULTA',
+              linkSalaVirtual: null,
             },
           },
         ],

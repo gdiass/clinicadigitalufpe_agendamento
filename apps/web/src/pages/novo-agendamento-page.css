@@ -484,3 +484,116 @@
     flex: 1;
   }
 }
+
+/* ── US-10: modalidade, alertas e feedback com ações ─────────────────────── */
+
+.novo-agendamento-feedback-conteudo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.novo-agendamento-feedback-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-weight: 700;
+}
+
+.novo-agendamento-feedback-acoes a:not(.sala-virtual-link) {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.novo-agendamento-feedback-erro {
+  border-color: var(--danger-line, #f1b5ae);
+  background: var(--danger-subtle, #fdf0ee);
+  color: var(--status-danger, #b42318);
+}
+
+.novo-agendamento-sugestao {
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  background: transparent;
+  padding: 2px 8px;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.novo-agendamento-modalidade {
+  border: 0;
+  padding: 0;
+}
+
+.novo-agendamento-modalidade legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.novo-agendamento-modalidade-opcoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.novo-agendamento-modalidade-opcoes label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  border: 1px solid var(--line-strong, #b8b8be);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  padding: 0 12px;
+  cursor: pointer;
+}
+
+.novo-agendamento-modalidade-opcoes label.ativa {
+  border-color: var(--brand-primary, #69139d);
+  background: var(--brand-subtle, #f5eff8);
+}
+
+.novo-agendamento-modalidade-opcoes input {
+  accent-color: var(--brand-primary, #69139d);
+}
+
+.novo-agendamento-dica {
+  display: block;
+  margin-top: 8px;
+  color: var(--body, #58595b);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.novo-agendamento-alerta {
+  margin: 0 0 16px;
+  border-left: 4px solid var(--status-danger, #b42318);
+  border-radius: 8px;
+  background: var(--danger-subtle, #fdf0ee);
+  padding: 12px 16px;
+  color: var(--status-danger, #b42318);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.novo-agendamento-vazio {
+  color: var(--body, #58595b);
+  font-size: 14px;
+}
+
+.novo-agendamento-slot .novo-agendamento-slot-modalidade {
+  margin-top: 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.novo-agendamento-slot.outra-modalidade {
+  border-style: dashed;
+  color: var(--muted, #6f7073);
+}

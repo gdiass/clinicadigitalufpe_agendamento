@@ -12,6 +12,7 @@ import {
 import type { AgendamentoDto } from '@/lib/api-client/models';
 import { ACOES_DO_DETALHE, type AcaoDoDetalhe } from './acoes';
 import { aplicarNaAgenda } from './cache-da-agenda';
+import { LinkSalaVirtual } from './sala-virtual';
 import './agendamento-detalhe-page.css';
 import {
   formatarData,
@@ -64,6 +65,11 @@ function DadosDoAgendamento({
         <Campo rotulo="Serviço">{nomeServico}</Campo>
         <Campo rotulo="Tipo">{textoTipoAtendimento(agendamento.tipoAtendimento)}</Campo>
         <Campo rotulo="Modalidade">{textoModalidade(agendamento.modalidade)}</Campo>
+        {agendamento.salaVirtual && (
+          <Campo rotulo="Sala virtual (Telessaúde)">
+            <LinkSalaVirtual link={agendamento.salaVirtual.link} />
+          </Campo>
+        )}
         {agendamento.motivo && <Campo rotulo="Motivo">{agendamento.motivo}</Campo>}
         {agendamento.chegadaEm && <Campo rotulo="Chegada">{formatarDataHora(agendamento.chegadaEm)}</Campo>}
         {agendamento.inicioAtendimentoEm && (
@@ -236,6 +242,7 @@ export function AgendamentoDetalhePage({ acoes = ACOES_DO_DETALHE }: { acoes?: A
           <h1 className="t05-titulo">{nomePaciente(agendamento.paciente.id)}</h1>
           <p className="t05-subtitulo">
             {formatarData(agendamento.inicio)}, às {formatarHora(agendamento.inicio)}
+            {agendamento.modalidade === 'REMOTO' && ' · atendimento remoto'}
           </p>
         </div>
         <Badge

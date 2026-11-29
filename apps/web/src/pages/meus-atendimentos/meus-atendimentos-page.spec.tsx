@@ -30,7 +30,7 @@ function horario(id: string, pacienteId: string, status: StatusAgendamento, hora
     clinica: { id: 'clin-1' },
     modalidade: 'PRESENCIAL',
     slotId: null,
-    agendamento: { id, status, paciente: { id: pacienteId }, tipoAtendimento: 'CONSULTA' },
+    agendamento: { id, status, paciente: { id: pacienteId }, tipoAtendimento: 'CONSULTA', linkSalaVirtual: null },
   };
 }
 
@@ -210,5 +210,19 @@ describe('MeusAtendimentosPage (T08, US-06)', () => {
 
     expect(await screen.findByText('Não foi possível carregar seus atendimentos')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /tentar novamente/i })).toBeInTheDocument();
+  });
+
+  it('atendimento remoto mostra "Remoto" e o link da sala virtual (US-10)', async () => {
+    const remoto = horario('a1', CARLOS, 'CONFIRMADO', '09:00');
+    agendaCom([
+      { ...remoto, modalidade: 'REMOTO', agendamento: { ...remoto.agendamento!, linkSalaVirtual: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1' } },
+      horario('a2', LUANA, 'CONFIRMADO', '10:00'),
+    ]);
+    renderizar();
+
+    const linhaRemota = within(await screen.findByRole('link', { name: 'Carlos Souza Teste' }).then((l) => l.closest('li') as HTMLElement));
+    expect(linhaRemota.getByText(/· Remoto/)).toBeInTheDocument();
+    expect(linhaRemota.getByRole('link', { name: /Entrar na sala/ })).toHaveAttribute('href', 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1');
+    expect(within(linhaDe('Luana Teste Silva')).queryByRole('link', { name: /Entrar na sala/ })).not.toBeInTheDocument();
   });
 });

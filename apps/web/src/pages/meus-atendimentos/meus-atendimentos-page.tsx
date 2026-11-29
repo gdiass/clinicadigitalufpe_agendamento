@@ -18,6 +18,7 @@ import {
   textoTipoAtendimento,
   varianteStatus,
 } from '../agendamento-detalhe/formatacao';
+import { LinkSalaVirtual } from '../agendamento-detalhe/sala-virtual';
 import { EncerrarAtendimentoAcao, IniciarAtendimentoAcao } from './acoes-de-atendimento';
 import './meus-atendimentos-page.css';
 
@@ -139,7 +140,7 @@ export function MeusAtendimentosPage() {
         <EmptyState title="Nenhum atendimento hoje" description="Você não tem pacientes agendados para hoje." />
       ) : (
         <ul className="t08-lista" aria-label="Atendimentos do dia">
-          {horarios.map(({ inicio, fim, agendamento }) => (
+          {horarios.map(({ inicio, fim, modalidade, agendamento }) => (
             <li
               key={agendamento.id}
               className="t08-item"
@@ -161,11 +162,15 @@ export function MeusAtendimentosPage() {
                       {textoStatus(agendamento.status)}
                     </Badge>
                   </div>
-                  <p className="t08-tipo">{textoTipoAtendimento(agendamento.tipoAtendimento)}</p>
+                  <p className="t08-tipo">
+                    {textoTipoAtendimento(agendamento.tipoAtendimento)}
+                    {modalidade === 'REMOTO' && ' · Remoto'}
+                  </p>
                 </div>
               </div>
 
               <div className="t08-acoes">
+                {agendamento.linkSalaVirtual && <LinkSalaVirtual link={agendamento.linkSalaVirtual} rotulo="Entrar na sala" />}
                 <LinkProntuario status={agendamento.status} />
                 <SituacaoSemAcao status={agendamento.status} />
                 <IniciarAtendimentoAcao

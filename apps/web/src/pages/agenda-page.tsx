@@ -217,6 +217,7 @@ export function AgendaPage() {
           status: 'AGENDADO' as const,
           paciente: { id: 'demo-paciente-maya' },
           tipoAtendimento: 'CONSULTA' as const,
+          linkSalaVirtual: null,
         },
       },
       {
@@ -242,6 +243,7 @@ export function AgendaPage() {
           status: 'CONFIRMADO' as const,
           paciente: { id: 'demo-paciente-ana' },
           tipoAtendimento: 'CONSULTA' as const,
+          linkSalaVirtual: null,
         },
       },
       {
@@ -637,7 +639,7 @@ export function AgendaPage() {
                                       horario.profissional.id,
                                     )}&data=${encodeURIComponent(dataAgenda)}&hora=${encodeURIComponent(
                                       horario.inicio,
-                                    )}`,
+                                    )}&modalidade=${horario.modalidade}`,
                                   )
                                 }
                                 className="ml-1 text-xs font-bold text-brand-text underline underline-offset-2"
