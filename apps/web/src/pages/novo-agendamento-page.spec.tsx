@@ -92,6 +92,12 @@ function renderizar(url = `/schedules/new?data=${DIA}`) {
 
 const confirmar = () => screen.getByRole('button', { name: 'Confirmar agendamento' });
 
+/** A T03 não escolhe paciente por conta própria: o teste escolhe, como a recepção faria. */
+async function escolherPaciente(id = CARLOS) {
+  await screen.findByRole('option', { name: 'Carlos Souza Teste' });
+  fireEvent.change(screen.getByLabelText('Paciente'), { target: { value: id } });
+}
+
 describe('NovoAgendamentoPage (T03)', () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -102,6 +108,7 @@ describe('NovoAgendamentoPage (T03)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-01T12:00:00.000Z'));
     vi.mocked(criarAgendamentoControllerCriar).mockReset();
+    vi.mocked(agendaControllerObter).mockClear();
     agendaCom([
       horario('09:00', 'PRESENCIAL'),
       horario('09:30', 'PRESENCIAL', { ocupadoPor: LUANA }),
@@ -122,6 +129,7 @@ describe('NovoAgendamentoPage (T03)', () => {
 
   it('o confirmar só habilita com um horário escolhido', async () => {
     renderizar();
+    await escolherPaciente();
 
     expect(confirmar()).toBeDisabled();
     fireEvent.click(await screen.findByRole('button', { name: '09:00 Presencial livre' }));
@@ -172,6 +180,7 @@ describe('NovoAgendamentoPage (T03)', () => {
         headers: new Headers(),
       });
       renderizar();
+      await escolherPaciente();
 
       fireEvent.click(screen.getByRole('radio', { name: 'Remoto' }));
       expect(screen.getByText(/sala virtual do Telessaúde/)).toBeInTheDocument();
@@ -205,6 +214,7 @@ describe('NovoAgendamentoPage (T03)', () => {
 
     it('trocar a modalidade de volta para Presencial libera o mesmo horário', async () => {
       renderizar();
+      await escolherPaciente();
 
       fireEvent.click(screen.getByRole('radio', { name: 'Remoto' }));
       fireEvent.click(await screen.findByRole('button', { name: '09:00 Presencial livre' }));
@@ -237,6 +247,7 @@ describe('NovoAgendamentoPage (T03)', () => {
         headers: new Headers(),
       } as never);
       renderizar();
+      await escolherPaciente();
 
       fireEvent.click(screen.getByRole('radio', { name: 'Remoto' }));
       fireEvent.click(await screen.findByRole('button', { name: '14:00 Remoto livre' }));
@@ -263,7 +274,9 @@ describe('NovoAgendamentoPage (T03)', () => {
 
   it('pré-seleciona o horário que veio da agenda (?profissional&data&hora)', async () => {
     const inicio = horario('14:30', 'REMOTO').inicio;
-    renderizar(`/schedules/new?profissional=${PROF_ANA}&data=${DIA}&hora=${encodeURIComponent(inicio)}&modalidade=REMOTO`);
+    renderizar(
+      `/schedules/new?profissional=${PROF_ANA}&data=${DIA}&hora=${encodeURIComponent(inicio)}&modalidade=REMOTO&paciente=${CARLOS}`,
+    );
 
     expect(await screen.findByRole('button', { name: '14:30 Remoto livre' })).toHaveAttribute('aria-pressed', 'true');
     expect(confirmar()).toBeEnabled();
@@ -307,6 +320,7 @@ describe('NovoAgendamentoPage (T03)', () => {
       headers: new Headers(),
     } as never);
     renderizar();
+    await escolherPaciente();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Remoto' }));
     fireEvent.click(await screen.findByRole('button', { name: '14:00 Remoto livre' }));
@@ -391,6 +405,62 @@ describe('NovoAgendamentoPage (T03)', () => {
 
       expect(await screen.findByRole('button', { name: '09:00 Presencial encerrado' })).toHaveAttribute('aria-pressed', 'false');
       expect(confirmar()).toBeDisabled();
+    });
+  });
+  describe('data inválida ou apagada', () => {
+    it('apagar a data (Backspace ou "limpar" do seletor) mantém o dia e a tela não quebra', async () => {
+      renderizar();
+      await screen.findByRole('button', { name: '09:00 Presencial livre' });
+
+      fireEvent.change(screen.getByLabelText('Data do novo agendamento'), { target: { value: '' } });
+
+      expect(screen.getByRole('heading', { name: 'Novo agendamento' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Data do novo agendamento')).toHaveValue(DIA);
+      expect(screen.getByText(/Horários da agenda de 07\/10\/2026/)).toBeInTheDocument();
+      expect(agendaControllerObter).not.toHaveBeenCalledWith(expect.objectContaining({ data: '' }));
+    });
+
+    it.each(['abc', '2026-02-30', '2026-13-01', ''])('?data=%s na URL cai no dia de hoje sem quebrar', async (valor) => {
+      renderizar(`/schedules/new?data=${encodeURIComponent(valor)}`);
+
+      expect(screen.getByRole('heading', { name: 'Novo agendamento' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Data do novo agendamento')).toHaveValue('2026-10-01');
+      await waitFor(() =>
+        expect(agendaControllerObter).toHaveBeenCalledWith({ data: '2026-10-01', profissionalId: PROF_ANA }),
+      );
+    });
+  });
+
+  describe('paciente e profissional do link', () => {
+    it('sem ?paciente=, não escolhe ninguém e não deixa confirmar', async () => {
+      renderizar();
+
+      await screen.findByRole('option', { name: 'Carlos Souza Teste' });
+      expect(screen.getByLabelText('Paciente')).toHaveValue('');
+      fireEvent.click(await screen.findByRole('button', { name: '09:00 Presencial livre' }));
+      expect(confirmar()).toBeDisabled();
+    });
+
+    it('?paciente= desconhecido: avisa e não troca por outro paciente', async () => {
+      renderizar(`/schedules/new?data=${DIA}&paciente=nao-existe`);
+
+      expect(await screen.findByText(/paciente indicado no link não foi encontrado/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Paciente')).toHaveValue('');
+      fireEvent.click(await screen.findByRole('button', { name: '09:00 Presencial livre' }));
+      expect(confirmar()).toBeDisabled();
+
+      fireEvent.change(screen.getByLabelText('Paciente'), { target: { value: LUANA } });
+      expect(screen.queryByText(/paciente indicado no link não foi encontrado/)).not.toBeInTheDocument();
+      expect(confirmar()).toBeEnabled();
+    });
+
+    it('?profissional= desconhecido: avisa e não busca a agenda de outro profissional', async () => {
+      renderizar(`/schedules/new?data=${DIA}&profissional=nao-existe`);
+
+      expect(await screen.findByText(/profissional indicado no link não foi encontrado/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Profissional')).toHaveValue('');
+      expect(screen.getByText('Selecione um profissional para ver os horários.')).toBeInTheDocument();
+      expect(agendaControllerObter).not.toHaveBeenCalled();
     });
   });
 });

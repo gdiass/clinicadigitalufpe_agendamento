@@ -56,6 +56,14 @@ function ehModalidade(valor: string | null): valor is Modalidade {
   return valor === 'PRESENCIAL' || valor === 'REMOTO';
 }
 
+/** AAAA-MM-DD de um dia que existe no calendário (o `?data=` da URL pode vir com qualquer coisa). */
+export function ehDataValida(valor: string | null): valor is string {
+  if (!valor || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const [ano, mes, dia] = valor.split('-').map(Number);
+  const data = new Date(Date.UTC(ano, mes - 1, dia));
+  return data.getUTCFullYear() === ano && data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia;
+}
+
 /**
  * Uma linha por slot da agenda do dia: o livre aparece como livre e o ocupado como ocupado.
  * Um slot com agendamento cancelado ou remarcado aparece só uma vez, como livre.
@@ -78,7 +86,11 @@ export function NovoAgendamentoPage() {
 
   const [pacienteEscolhido, setPacienteEscolhido] = useState(searchParams.get('paciente') ?? '');
   const [profissionalEscolhido, setProfissionalEscolhido] = useState(searchParams.get('profissional') ?? '');
-  const [data, setData] = useState(searchParams.get('data') || diaNaClinica(new Date()));
+  // Data inválida na URL (ou apagada no campo) faria a tela quebrar ao formatar: cai no dia de hoje.
+  const [data, setData] = useState(() => {
+    const daUrl = searchParams.get('data');
+    return ehDataValida(daUrl) ? daUrl : diaNaClinica(new Date());
+  });
   const [modalidade, setModalidade] = useState<Modalidade>(() => {
     const daUrl = searchParams.get('modalidade');
     return ehModalidade(daUrl) ? daUrl : 'PRESENCIAL';
@@ -110,15 +122,22 @@ export function NovoAgendamentoPage() {
   // Pacientes vêm do Cadastro, inclusive os cadastrados agora pela recepção na tela de Pacientes.
   const pacientesQuery = usePacientesDoCadastro();
   const pacientes = pacientesQuery.data ?? [];
-  const pacienteId = pacientes.some((p) => p.id === pacienteEscolhido) ? pacienteEscolhido : (pacientes[0]?.id ?? '');
+  // Sem paciente escolhido, nada é selecionado por conta própria: agendar para o paciente errado é pior que pedir a escolha.
+  const pacienteId = pacientes.some((p) => p.id === pacienteEscolhido) ? pacienteEscolhido : '';
+  const pacienteDaUrlDesconhecido =
+    pacientesQuery.isSuccess && pacienteEscolhido !== '' && pacienteId === '';
   const nomesRepetidos = new Set(
     pacientes.map((p) => p.nome).filter((nome, indice, nomes) => nomes.indexOf(nome) !== indice),
   );
 
   const profissionais = profissionaisQuery.data ?? [];
+  // Sem ?profissional= a tela abre na agenda do primeiro da lista; com um id desconhecido, não escolhe ninguém e avisa.
   const profissionalId = profissionais.some((p) => p.id === profissionalEscolhido)
     ? profissionalEscolhido
-    : (profissionais[0]?.id ?? '');
+    : profissionalEscolhido === ''
+      ? (profissionais[0]?.id ?? '')
+      : '';
+  const profissionalDaUrlDesconhecido = profissionaisQuery.isSuccess && profissionalEscolhido !== '' && profissionalId === '';
 
   const agendaQuery = useQuery({
     queryKey: ['agenda', data, profissionalId],
@@ -258,13 +277,17 @@ export function NovoAgendamentoPage() {
                 disabled={pacientes.length === 0}
                 onChange={(event) => setPacienteEscolhido(event.target.value)}
               >
-                {pacientes.length === 0 && (
+                {pacientes.length === 0 ? (
                   <option value="">
                     {pacientesQuery.isLoading
                       ? 'Carregando pacientes...'
                       : pacientesQuery.isError
                         ? 'Não foi possível carregar os pacientes'
                         : 'Nenhum paciente no Cadastro'}
+                  </option>
+                ) : (
+                  <option value="" disabled>
+                    Selecione o paciente
                   </option>
                 )}
                 {pacientes.map((paciente) => (
@@ -278,6 +301,11 @@ export function NovoAgendamentoPage() {
               </select>
               <ChevronDown aria-hidden="true" />
             </span>
+            {pacienteDaUrlDesconhecido && (
+              <small role="alert" className="novo-agendamento-alerta">
+                O paciente indicado no link não foi encontrado no Cadastro. Selecione o paciente.
+              </small>
+            )}
           </label>
 
           <label className="novo-agendamento-field">
@@ -292,7 +320,15 @@ export function NovoAgendamentoPage() {
                   trocarHorarioDoFiltro();
                 }}
               >
-                {profissionais.length === 0 && <option value="">Carregando profissionais...</option>}
+                {profissionais.length === 0 ? (
+                  <option value="">Carregando profissionais...</option>
+                ) : (
+                  profissionalId === '' && (
+                    <option value="" disabled>
+                      Selecione o profissional
+                    </option>
+                  )
+                )}
                 {profissionais.map((profissional) => (
                   <option key={profissional.id} value={profissional.id}>
                     {profissional.nome}
@@ -301,6 +337,11 @@ export function NovoAgendamentoPage() {
               </select>
               <ChevronDown aria-hidden="true" />
             </span>
+            {profissionalDaUrlDesconhecido && (
+              <small role="alert" className="novo-agendamento-alerta">
+                O profissional indicado no link não foi encontrado. Selecione o profissional.
+              </small>
+            )}
           </label>
 
           <label className="novo-agendamento-field">
@@ -310,6 +351,8 @@ export function NovoAgendamentoPage() {
               type="date"
               value={data}
               onChange={(event) => {
+                // Backspace ou "limpar" do seletor mandam "": mantém o dia atual (como na T01).
+                if (!ehDataValida(event.target.value)) return;
                 setData(event.target.value);
                 trocarHorarioDoFiltro();
               }}
@@ -403,6 +446,8 @@ export function NovoAgendamentoPage() {
                 Tentar de novo
               </button>
             </p>
+          ) : !profissionalId ? (
+            <p className="novo-agendamento-vazio">Selecione um profissional para ver os horários.</p>
           ) : slots.length === 0 ? (
             <p className="novo-agendamento-vazio">Este profissional não tem disponibilidade neste dia.</p>
           ) : (
