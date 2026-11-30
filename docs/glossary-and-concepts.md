@@ -19,6 +19,7 @@ Tipo de ataque no qual um site malicioso induz o navegador do usuário a executa
 
 ### 5. RFC 7807 (Problem Details for HTTP APIs)
 Padrão internacional da IETF que define um formato JSON legível por humanos e estruturado para transportar detalhes de erros em respostas HTTP (contendo campos como `type`, `title`, `status`, `detail` e `instance`).
+Uma exceção HTTP pode mandar `extensions` no corpo (ex.: `new ConflictException({ message, code, extensions: { ... } })`): o `ProblemDetailsFilter` coloca esses campos na raiz da resposta, como membros de extensão da RFC, sem sobrescrever os campos padrão. O 409 do `POST /api/v1/agendamentos` usa isso para devolver `proximosHorariosLivres` e `agendamentoConflitante`.
 
 ### 6. Remoção Lógica (*Soft Delete*)
 Técnica de banco de dados onde registros "excluídos" não são apagados fisicamente da tabela (`DELETE FROM ...`), mas sim marcados com uma data/hora no campo `deletedAt`. Isso permite auditoria, recuperação de dados e integridade histórica.
