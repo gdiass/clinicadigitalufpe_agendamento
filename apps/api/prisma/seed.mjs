@@ -65,7 +65,7 @@ const TURNOS = [
 ];
 const DURACAO_SLOT_MIN = 30;
 
-// Agendamentos de exemplo (no primeiro dia útil da agenda)
+// Agendamentos de exemplo (no primeiro dia útil da primeira execução do seed)
 const AGEND_CARLOS_ID = '00000000-0000-4000-a000-000000000200'; // AGENDADO
 const AGEND_LUANA_ID  = '00000000-0000-4000-a000-000000000201'; // CONFIRMADO
 const AGEND_MARIA_ID  = '00000000-0000-4000-a000-000000000202'; // CANCELADO
@@ -134,18 +134,33 @@ async function main() {
     await client.query('BEGIN');
 
     // ── Disponibilidades e slots dos dias úteis ───────────────────────────
+    // Só acrescenta: o que já existe (mesmo id) fica como está. Um turno que se
+    // sobrepõe a uma disponibilidade cadastrada pela tela (outro id) é pulado,
+    // junto com os slots dele, em vez de derrubar a transação inteira.
     let totalDisponibilidades = 0;
     let totalSlots = 0;
+    const turnosPulados = [];
     for (const data of dias) {
       for (const turno of TURNOS) {
         const dispId = idDaDisponibilidade(data, turno);
-        const disp = await client.query(`
-          INSERT INTO disponibilidades (id, profissional_id, clinica_id, servico_id, data, inicio, fim, modalidade, duracao_slot_min, created_at, updated_at)
-          VALUES ('${dispId}', '${turno.profissionalId}', '${CLINICA_ID}', '${SERVICO_ID}', '${data}'::date,
-                  '${turno.inicio}'::time, '${turno.fim}'::time, '${turno.modalidade}', ${DURACAO_SLOT_MIN}, now(), now())
-          ON CONFLICT DO NOTHING;
-        `);
+        const disp = await client.query(
+          `INSERT INTO disponibilidades (id, profissional_id, clinica_id, servico_id, data, inicio, fim, modalidade, duracao_slot_min, created_at, updated_at)
+           SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, $6::time, $7::time, $8::modalidade, $9, now(), now()
+           WHERE NOT EXISTS (
+             SELECT 1 FROM disponibilidades d
+             WHERE d.profissional_id = $2::uuid AND d.id <> $1::uuid
+               AND tsrange(d.data + d.inicio, d.data + d.fim, '[)') && tsrange($5::date + $6::time, $5::date + $7::time, '[)')
+           )
+           ON CONFLICT (id) DO NOTHING`,
+          [dispId, turno.profissionalId, CLINICA_ID, SERVICO_ID, data, turno.inicio, turno.fim, turno.modalidade, DURACAO_SLOT_MIN],
+        );
         totalDisponibilidades += disp.rowCount;
+
+        const existe = await client.query('SELECT 1 FROM disponibilidades WHERE id = $1', [dispId]);
+        if (existe.rowCount === 0) {
+          turnosPulados.push(`${data} ${turno.inicio}-${turno.fim}`);
+          continue;
+        }
 
         const valores = horariosDoTurno(turno.inicio, turno.fim).map(
           ([inicio, fim]) => `('${idDoSlot(data, turno, inicio)}', '${dispId}', ${tsRecife(data, inicio)}, ${tsRecife(data, fim)}, now(), now())`,
@@ -162,111 +177,107 @@ async function main() {
       `  ✅ Agenda de ${dias.length} dias úteis (${dias[0]} a ${dias[dias.length - 1]}): ` +
         `${totalDisponibilidades} disponibilidades e ${totalSlots} slots novos (os que já existiam foram mantidos)`,
     );
+    if (turnosPulados.length > 0) {
+      console.log(`  ⚠️  ${turnosPulados.length} turno(s) pulado(s) por sobrepor disponibilidade já cadastrada: ${turnosPulados.join(', ')}`);
+    }
 
-    // ── Agendamentos de exemplo, no primeiro dia útil ─────────────────────
+    // ── Agendamentos de exemplo, no primeiro dia útil da PRIMEIRA execução ─
     // Carlos Souza Teste   → Dra. Ana 08:00, AGENDADO
     // Luana Teste Silva    → Dra. Ana 08:30, CONFIRMADO
     // Maria Teste Oliveira → Dr. Rui 08:00, CANCELADO
+    // São criados uma vez e nunca movidos: rodar o seed em outro dia não os leva
+    // para o novo primeiro dia (o que poderia colidir com um agendamento feito
+    // nos testes e derrubar a transação). Se o slot já estiver ocupado, o
+    // exemplo é pulado.
     const [manhaAna, , manhaRui] = TURNOS;
     const ts = (hora) => tsRecife(primeiroDia, hora);
-    await client.query(`
-      INSERT INTO agendamentos (
-        id, slot_id, paciente_id, profissional_id, servico_id, clinica_id,
-        inicio, fim, tipo_atendimento, modalidade, status,
-        motivo, origem_demanda,
-        chegada_em, inicio_atendimento_em, fim_atendimento_em,
-        cancelado_em, motivo_cancelamento, cancelado_por_id,
-        agendamento_origem_id, created_at, updated_at
-      ) VALUES
-        (
-          '${AGEND_CARLOS_ID}', '${idDoSlot(primeiroDia, manhaAna, '08:00')}',
-          '${PAC_CARLOS_ID}', '${PROF_ANA_ID}', '${SERVICO_ID}', '${CLINICA_ID}',
-          ${ts('08:00')}, ${ts('08:30')},
-          'CONSULTA', 'PRESENCIAL', 'AGENDADO',
-          'Dor lombar crônica', 'Encaminhamento médico',
-          NULL, NULL, NULL,
-          NULL, NULL, NULL,
-          NULL, now(), now()
-        ),
-        (
-          '${AGEND_LUANA_ID}', '${idDoSlot(primeiroDia, manhaAna, '08:30')}',
-          '${PAC_LUANA_ID}', '${PROF_ANA_ID}', '${SERVICO_ID}', '${CLINICA_ID}',
-          ${ts('08:30')}, ${ts('09:00')},
-          'AVALIACAO', 'PRESENCIAL', 'CONFIRMADO',
-          'Avaliação postural', 'Demanda espontânea',
-          NULL, NULL, NULL,
-          NULL, NULL, NULL,
-          NULL, now(), now()
-        ),
-        (
-          '${AGEND_MARIA_ID}', '${idDoSlot(primeiroDia, manhaRui, '08:00')}',
-          '${PAC_MARIA_ID}', '${PROF_RUI_ID}', '${SERVICO_ID}', '${CLINICA_ID}',
-          ${ts('08:00')}, ${ts('08:30')},
-          'RETORNO', 'PRESENCIAL', 'CANCELADO',
-          'Retorno pós-cirúrgico', 'Encaminhamento médico',
-          NULL, NULL, NULL,
-          ${ts('07:30')}, 'Paciente solicitou cancelamento por motivo pessoal', '${USUARIO_SHELL_ID}',
-          NULL, now(), now()
-        )
-      ON CONFLICT (id) DO UPDATE SET
-        slot_id                = EXCLUDED.slot_id,
-        inicio                 = EXCLUDED.inicio,
-        fim                    = EXCLUDED.fim,
-        status                 = EXCLUDED.status,
-        chegada_em             = EXCLUDED.chegada_em,
-        inicio_atendimento_em  = EXCLUDED.inicio_atendimento_em,
-        fim_atendimento_em     = EXCLUDED.fim_atendimento_em,
-        cancelado_em           = EXCLUDED.cancelado_em,
-        motivo_cancelamento    = EXCLUDED.motivo_cancelamento,
-        cancelado_por_id       = EXCLUDED.cancelado_por_id,
-        updated_at             = EXCLUDED.updated_at;
-    `);
-    console.log(`  ✅ Agendamentos de exemplo inseridos (3, em ${primeiroDia})`);
+    const exemplos = [
+      {
+        id: AGEND_CARLOS_ID, slotId: idDoSlot(primeiroDia, manhaAna, '08:00'),
+        pacienteId: PAC_CARLOS_ID, profissionalId: PROF_ANA_ID, inicio: '08:00', fim: '08:30',
+        tipo: 'CONSULTA', status: 'AGENDADO', motivo: 'Dor lombar crônica', origem: 'Encaminhamento médico',
+        cancelamento: null,
+        historico: [{ id: HIST_CARLOS_1_ID, de: null, para: 'AGENDADO', em: '07:00', observacao: null }],
+      },
+      {
+        id: AGEND_LUANA_ID, slotId: idDoSlot(primeiroDia, manhaAna, '08:30'),
+        pacienteId: PAC_LUANA_ID, profissionalId: PROF_ANA_ID, inicio: '08:30', fim: '09:00',
+        tipo: 'AVALIACAO', status: 'CONFIRMADO', motivo: 'Avaliação postural', origem: 'Demanda espontânea',
+        cancelamento: null,
+        historico: [
+          { id: HIST_LUANA_1_ID, de: null, para: 'AGENDADO', em: '07:00', observacao: null },
+          { id: HIST_LUANA_2_ID, de: 'AGENDADO', para: 'CONFIRMADO', em: '07:15', observacao: 'Confirmado via sistema' },
+        ],
+      },
+      {
+        id: AGEND_MARIA_ID, slotId: idDoSlot(primeiroDia, manhaRui, '08:00'),
+        pacienteId: PAC_MARIA_ID, profissionalId: PROF_RUI_ID, inicio: '08:00', fim: '08:30',
+        tipo: 'RETORNO', status: 'CANCELADO', motivo: 'Retorno pós-cirúrgico', origem: 'Encaminhamento médico',
+        cancelamento: { em: '07:30', motivo: 'Paciente solicitou cancelamento por motivo pessoal' },
+        historico: [
+          { id: HIST_MARIA_1_ID, de: null, para: 'AGENDADO', em: '06:50', observacao: null },
+          { id: HIST_MARIA_2_ID, de: 'AGENDADO', para: 'CANCELADO', em: '07:30', observacao: 'Paciente solicitou cancelamento por motivo pessoal' },
+        ],
+      },
+    ];
 
-    // ── Histórico de Status ───────────────────────────────────────────────
-    await client.query(`
-      INSERT INTO historico_status (
-        id, agendamento_id, status_anterior, status_novo, em, responsavel_id, observacao, created_at, updated_at
-      ) VALUES
-        -- Carlos: → AGENDADO
-        (
-          '${HIST_CARLOS_1_ID}', '${AGEND_CARLOS_ID}',
-          NULL, 'AGENDADO', ${ts('07:00')},
-          '${USUARIO_SHELL_ID}', NULL, now(), now()
-        ),
-        -- Luana: → AGENDADO
-        (
-          '${HIST_LUANA_1_ID}', '${AGEND_LUANA_ID}',
-          NULL, 'AGENDADO', ${ts('07:00')},
-          '${USUARIO_SHELL_ID}', NULL, now(), now()
-        ),
-        -- Luana: AGENDADO → CONFIRMADO
-        (
-          '${HIST_LUANA_2_ID}', '${AGEND_LUANA_ID}',
-          'AGENDADO', 'CONFIRMADO', ${ts('07:15')},
-          '${USUARIO_SHELL_ID}', 'Confirmado via sistema', now(), now()
-        ),
-        -- Maria: → AGENDADO
-        (
-          '${HIST_MARIA_1_ID}', '${AGEND_MARIA_ID}',
-          NULL, 'AGENDADO', ${ts('06:50')},
-          '${USUARIO_SHELL_ID}', NULL, now(), now()
-        ),
-        -- Maria: AGENDADO → CANCELADO
-        (
-          '${HIST_MARIA_2_ID}', '${AGEND_MARIA_ID}',
-          'AGENDADO', 'CANCELADO', ${ts('07:30')},
-          '${USUARIO_SHELL_ID}', 'Paciente solicitou cancelamento por motivo pessoal', now(), now()
-        )
-      ON CONFLICT (id) DO UPDATE SET
-        status_anterior = EXCLUDED.status_anterior,
-        status_novo     = EXCLUDED.status_novo,
-        em              = EXCLUDED.em,
-        responsavel_id  = EXCLUDED.responsavel_id,
-        observacao      = EXCLUDED.observacao,
-        updated_at      = EXCLUDED.updated_at;
-    `);
-    console.log('  ✅ Histórico de status inserido (5 registros)');
+    let agendamentosNovos = 0;
+    let historicoNovo = 0;
+    for (const ex of exemplos) {
+      const jaExiste = (await client.query('SELECT 1 FROM agendamentos WHERE id = $1', [ex.id])).rowCount > 0;
+      if (!jaExiste) {
+        const slotLivre = await client.query(
+          `SELECT 1 FROM slots s
+           WHERE s.id = $1
+             AND NOT EXISTS (
+               SELECT 1 FROM agendamentos a
+               WHERE a.slot_id = s.id AND a.status NOT IN ('CANCELADO', 'REMARCADO')
+             )`,
+          [ex.slotId],
+        );
+        if (slotLivre.rowCount === 0) {
+          console.log(`  ⚠️  Agendamento de exemplo ${ex.id} pulado: o slot não existe ou já está ocupado`);
+          continue;
+        }
+        await client.query(
+          `INSERT INTO agendamentos (
+             id, slot_id, paciente_id, profissional_id, servico_id, clinica_id,
+             inicio, fim, tipo_atendimento, modalidade, status,
+             motivo, origem_demanda,
+             cancelado_em, motivo_cancelamento, cancelado_por_id,
+             created_at, updated_at
+           ) VALUES (
+             $1, $2, $3, $4, $5, $6,
+             ${ts(ex.inicio)}, ${ts(ex.fim)}, $7::tipo_atendimento, 'PRESENCIAL', $8::status_agendamento,
+             $9, $10,
+             ${ex.cancelamento ? ts(ex.cancelamento.em) : 'NULL'}, $11, $12,
+             now(), now()
+           )
+           ON CONFLICT (id) DO NOTHING`,
+          [
+            ex.id, ex.slotId, ex.pacienteId, ex.profissionalId, SERVICO_ID, CLINICA_ID,
+            ex.tipo, ex.status, ex.motivo, ex.origem,
+            ex.cancelamento?.motivo ?? null, ex.cancelamento ? USUARIO_SHELL_ID : null,
+          ],
+        );
+        agendamentosNovos += 1;
+
+        for (const h of ex.historico) {
+          const r = await client.query(
+            `INSERT INTO historico_status (
+               id, agendamento_id, status_anterior, status_novo, em, responsavel_id, observacao, created_at, updated_at
+             ) VALUES ($1, $2, $3::status_agendamento, $4::status_agendamento, ${ts(h.em)}, $5, $6, now(), now())
+             ON CONFLICT (id) DO NOTHING`,
+            [h.id, ex.id, h.de, h.para, USUARIO_SHELL_ID, h.observacao],
+          );
+          historicoNovo += r.rowCount;
+        }
+      }
+    }
+    console.log(
+      `  ✅ Agendamentos de exemplo: ${agendamentosNovos} novo(s) em ${primeiroDia}, ` +
+        `${historicoNovo} registro(s) de histórico (os que já existiam não foram movidos)`,
+    );
 
     await client.query('COMMIT');
   } catch (error) {
