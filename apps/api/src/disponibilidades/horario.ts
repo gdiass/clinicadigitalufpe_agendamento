@@ -1,6 +1,32 @@
 const MINUTOS_POR_HORA = 60;
 
+/** Fuso da clínica. Todas as regras de "hoje" e de horário usam este fuso, nunca o do servidor. */
+export const FUSO_DA_CLINICA = 'America/Recife';
+
 const OFFSET_RECIFE = '-03:00';
+
+const FORMATO_DIA_RECIFE = new Intl.DateTimeFormat('en-CA', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: FUSO_DA_CLINICA,
+});
+
+const FORMATO_HORA_RECIFE = new Intl.DateTimeFormat('pt-BR', {
+  hour: '2-digit',
+  minute: '2-digit',
+  timeZone: FUSO_DA_CLINICA,
+});
+
+/** Dia "AAAA-MM-DD" de um instante no fuso da clínica (America/Recife). */
+export function diaEmRecife(instante: Date): string {
+  return FORMATO_DIA_RECIFE.format(instante);
+}
+
+/** Hora "HH:mm" de um instante no fuso da clínica (America/Recife). */
+export function horaEmRecife(instante: Date): string {
+  return FORMATO_HORA_RECIFE.format(instante);
+}
 
 /** Converte "HH:mm" em minutos desde a meia-noite. */
 export function paraMinutos(hora: string): number {

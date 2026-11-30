@@ -1,0 +1,180 @@
+/*
+ * Estilos da T05 — Detalhe do agendamento.
+ * Dentro do Shell só o CSS importado pelos componentes é carregado (as classes do Tailwind
+ * do módulo não chegam lá), por isso o layout fica aqui.
+ */
+
+.t05 {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: var(--body, #58595b);
+}
+
+.t05 *,
+.t05 *::before,
+.t05 *::after {
+  box-sizing: border-box;
+}
+
+.t05-voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--brand-text, #69139d);
+  text-decoration: none;
+}
+
+.t05-voltar:hover {
+  text-decoration: underline;
+}
+
+.t05-cartao {
+  border: 1px solid var(--line, #e9e9ec);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  padding: 24px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+.t05-cabecalho {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 16px;
+}
+
+@media (min-width: 640px) {
+  .t05-cabecalho {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.t05-sobretitulo {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text, #0a7c90);
+}
+
+.t05-titulo {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--heading, #331549);
+}
+
+.t05-subtitulo {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted, #6f7073);
+}
+
+.t05-estado {
+  width: fit-content;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+
+.t05-secao-titulo {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--heading, #331549);
+}
+
+.t05-vazio {
+  margin: 12px 0 0;
+  font-size: 14px;
+  color: var(--muted, #6f7073);
+}
+
+.t05-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.t05-colunas {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+}
+
+@media (min-width: 1024px) {
+  .t05-colunas {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.t05-dados {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin: 16px 0 0;
+}
+
+@media (min-width: 640px) {
+  .t05-dados {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.t05-campo-rotulo {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted, #6f7073);
+}
+
+.t05-campo-valor {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--heading, #331549);
+}
+
+.t05-link {
+  color: var(--brand-text, #69139d);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.t05-historico {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 16px 0 0;
+  padding: 0 0 0 16px;
+  list-style: none;
+  border-left: 2px solid var(--line, #e9e9ec);
+}
+
+.t05-historico-troca {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--heading, #331549);
+}
+
+.t05-historico-meta {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted, #6f7073);
+}
+
+.t05-historico-obs {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--body, #58595b);
+}

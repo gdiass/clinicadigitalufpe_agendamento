@@ -2,6 +2,34 @@ export interface CustomFetchOptions extends RequestInit {
   params?: Record<string, unknown>;
 }
 
+/** Erro lançado pelo customFetch: o ProblemDetails da API, sempre com `status`. */
+export interface ErroDaApi {
+  status: number;
+  title?: string;
+  detail?: string;
+  code?: string;
+  [campo: string]: unknown;
+}
+
+/**
+ * Monta o erro de uma resposta não-OK. Quando o corpo é um ProblemDetails, devolve ele
+ * (garantindo `status`). Quando é vazio, texto ou HTML (proxy, API fora do ar), devolve um
+ * objeto só com o status, para que 401 continue levando ao login e as telas saibam o código.
+ */
+export async function erroDaResposta(response: Response): Promise<ErroDaApi> {
+  const text = await response.text();
+  let corpo: unknown;
+  try {
+    corpo = text ? JSON.parse(text) : undefined;
+  } catch {
+    corpo = undefined;
+  }
+  if (corpo && typeof corpo === 'object' && !Array.isArray(corpo)) {
+    return { ...(corpo as Record<string, unknown>), status: response.status };
+  }
+  return { status: response.status, title: response.statusText || undefined };
+}
+
 export const customFetch = async <T>(
   url: string,
   options: CustomFetchOptions = {},
@@ -57,14 +85,7 @@ export const customFetch = async <T>(
   });
 
   if (!response.ok) {
-    let errorBody: unknown;
-    const text = await response.text();
-    try {
-      errorBody = text ? JSON.parse(text) : undefined;
-    } catch {
-      errorBody = text;
-    }
-    throw errorBody;
+    throw await erroDaResposta(response);
   }
 
   let data: unknown = undefined;

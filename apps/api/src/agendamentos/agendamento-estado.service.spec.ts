@@ -11,6 +11,9 @@ import {
   AgendamentoEstadoService,
   CAMPOS_DA_TRANSICAO,
   type CamposDaTransicao,
+  CODIGO_ALTERADO_POR_OUTRA_OPERACAO,
+  CODIGO_TRANSICAO_NAO_PERMITIDA,
+  MENSAGEM_ALTERADO_POR_OUTRA_OPERACAO,
   somenteCamposPermitidos,
   TRANSICOES_PERMITIDAS,
 } from './agendamento-estado.service';
@@ -148,6 +151,13 @@ describe('AgendamentoEstadoService', () => {
             `Não é possível passar de ${statusDe} para ${statusPara}.`,
           );
 
+          const erro = await service
+            .transicionar(agendamentoId, statusPara, responsavelId, observacao)
+            .catch((e: ConflictException) => e);
+          expect((erro as ConflictException).getResponse()).toMatchObject({
+            code: CODIGO_TRANSICAO_NAO_PERMITIDA,
+          });
+
           expect(prisma.agendamento.updateMany).not.toHaveBeenCalled();
           expect(prisma.historicoStatus.create).not.toHaveBeenCalled();
           expect(prisma.agendamento.findUniqueOrThrow).not.toHaveBeenCalled();
@@ -220,9 +230,15 @@ describe('AgendamentoEstadoService', () => {
           responsavelId,
           'Tentativa de transição concorrente',
         ),
-      ).rejects.toThrow(
-        new ConflictException('O agendamento foi alterado por outra operação.'),
-      );
+      ).rejects.toThrow(MENSAGEM_ALTERADO_POR_OUTRA_OPERACAO);
+
+      // O 409 sai com code próprio, para a tela saber que deve recarregar (ProblemDetails).
+      const erro = await service
+        .transicionar(agendamentoId, StatusAgendamento.CONFIRMADO, responsavelId)
+        .catch((e: ConflictException) => e);
+      expect((erro as ConflictException).getResponse()).toMatchObject({
+        code: CODIGO_ALTERADO_POR_OUTRA_OPERACAO,
+      });
 
       expect(prisma.historicoStatus.create).not.toHaveBeenCalled();
     });
@@ -396,7 +412,7 @@ describe('AgendamentoEstadoService', () => {
 
       await expect(
         service.transicionar(agendamentoId, StatusAgendamento.CHEGOU, responsavelId, undefined, { chegadaEm: new Date() }),
-      ).rejects.toThrow(new ConflictException('O agendamento foi alterado por outra operação.'));
+      ).rejects.toThrow(MENSAGEM_ALTERADO_POR_OUTRA_OPERACAO);
 
       expect(prisma.historicoStatus.create).not.toHaveBeenCalled();
     });

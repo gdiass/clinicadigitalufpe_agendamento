@@ -1,0 +1,164 @@
+/*
+ * Estilos da T08 — Meus atendimentos.
+ * Dentro do Shell só o CSS importado pelos componentes é carregado (as classes do Tailwind
+ * do módulo não chegam lá), por isso o layout fica aqui.
+ */
+
+.t08 {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  color: var(--body, #58595b);
+}
+
+.t08 *,
+.t08 *::before,
+.t08 *::after {
+  box-sizing: border-box;
+}
+
+.t08-cabecalho {
+  border: 1px solid var(--line, #e9e9ec);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+  padding: 24px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+.t08-sobretitulo {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text, #0a7c90);
+}
+
+.t08-titulo {
+  margin: 4px 0 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--heading, #331549);
+}
+
+.t08-subtitulo {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted, #6f7073);
+}
+
+.t08-subtitulo::first-letter {
+  text-transform: uppercase;
+}
+
+.t08-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.t08-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border: 1px solid var(--line, #e9e9ec);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+  padding: 16px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+@media (min-width: 640px) {
+  .t08-item {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+.t08-paciente-area {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.t08-horario {
+  width: 56px;
+  flex-shrink: 0;
+}
+
+.t08-hora {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--heading, #331549);
+}
+
+.t08-hora-fim {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted, #6f7073);
+}
+
+.t08-nome-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.t08-nome {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--heading, #331549);
+  text-decoration: none;
+}
+
+.t08-nome:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.t08-estado {
+  padding: 2px 8px;
+  font-size: 10px;
+}
+
+.t08-tipo {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--muted, #6f7073);
+}
+
+.t08-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.t08-aguardando {
+  font-size: 14px;
+  color: var(--muted, #6f7073);
+}
+
+.t08-prontuario {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted, #6f7073);
+}
+
+.t08-botao {
+  height: 40px;
+  gap: 8px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 700;
+}

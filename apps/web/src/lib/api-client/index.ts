@@ -6,9 +6,11 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  AcaoDeAtendimentoDto,
   AgendaControllerObterParams,
   AgendaDoDiaDto,
   AgendamentoDto,
+  CancelarAgendamentoDto,
   ClinicaDto,
   ConflitoAoAgendarProblemDto,
   CreateDisponibilidadeDto,
@@ -21,6 +23,8 @@ import type {
   PerfilDto,
   ProblemDetailsDto,
   ProfissionalDto,
+  RegistrarChegadaDto,
+  RegistrarFaltaDto,
   ServicoDto,
   TaskDto,
   TasksControllerFindAllParams,
@@ -521,6 +525,376 @@ return customFetch<criarAgendamentoControllerCriarResponse>(getCriarAgendamentoC
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(criarAgendamentoDto)
+  }
+);}
+
+
+
+export type registrarChegadaControllerRegistrarResponse200 = {
+  data: AgendamentoDto
+  status: 200
+}
+
+export type registrarChegadaControllerRegistrarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type registrarChegadaControllerRegistrarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type registrarChegadaControllerRegistrarResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type registrarChegadaControllerRegistrarResponse409 = {
+  data: ProblemDetailsDto
+  status: 409
+}
+
+export type registrarChegadaControllerRegistrarResponseSuccess = (registrarChegadaControllerRegistrarResponse200) & {
+  headers: Headers;
+};
+export type registrarChegadaControllerRegistrarResponseError = (registrarChegadaControllerRegistrarResponse400 | registrarChegadaControllerRegistrarResponse401 | registrarChegadaControllerRegistrarResponse404 | registrarChegadaControllerRegistrarResponse409) & {
+  headers: Headers;
+};
+
+export type registrarChegadaControllerRegistrarResponse = (registrarChegadaControllerRegistrarResponseSuccess | registrarChegadaControllerRegistrarResponseError)
+
+export const getRegistrarChegadaControllerRegistrarUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/chegada`
+}
+
+/**
+ * Passa o agendamento para CHEGOU com a hora da chegada (agora) e registra a troca no histórico, com o usuário do Shell como responsável. Só vale no dia do agendamento (America/Recife) e a partir de AGENDADO ou CONFIRMADO.
+ * @summary Registrar chegada do paciente (US-05)
+ */
+export const registrarChegadaControllerRegistrar = async (id: string,
+    registrarChegadaDto: RegistrarChegadaDto, options?: Parameters<typeof customFetch>[1]): Promise<registrarChegadaControllerRegistrarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<registrarChegadaControllerRegistrarResponse>(getRegistrarChegadaControllerRegistrarUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(registrarChegadaDto)
+  }
+);}
+
+
+
+export type atendimentoControllerIniciarResponse200 = {
+  data: AgendamentoDto
+  status: 200
+}
+
+export type atendimentoControllerIniciarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type atendimentoControllerIniciarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type atendimentoControllerIniciarResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type atendimentoControllerIniciarResponse409 = {
+  data: ProblemDetailsDto
+  status: 409
+}
+
+export type atendimentoControllerIniciarResponseSuccess = (atendimentoControllerIniciarResponse200) & {
+  headers: Headers;
+};
+export type atendimentoControllerIniciarResponseError = (atendimentoControllerIniciarResponse400 | atendimentoControllerIniciarResponse401 | atendimentoControllerIniciarResponse404 | atendimentoControllerIniciarResponse409) & {
+  headers: Headers;
+};
+
+export type atendimentoControllerIniciarResponse = (atendimentoControllerIniciarResponseSuccess | atendimentoControllerIniciarResponseError)
+
+export const getAtendimentoControllerIniciarUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/atendimento/inicio`
+}
+
+/**
+ * Passa o agendamento de CHEGOU para EM_ATENDIMENTO, grava o início do atendimento (agora) e registra a troca no histórico, com o usuário do Shell como responsável.
+ * @summary Iniciar atendimento (US-06)
+ */
+export const atendimentoControllerIniciar = async (id: string,
+    acaoDeAtendimentoDto: AcaoDeAtendimentoDto, options?: Parameters<typeof customFetch>[1]): Promise<atendimentoControllerIniciarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<atendimentoControllerIniciarResponse>(getAtendimentoControllerIniciarUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(acaoDeAtendimentoDto)
+  }
+);}
+
+
+
+export type atendimentoControllerEncerrarResponse200 = {
+  data: AgendamentoDto
+  status: 200
+}
+
+export type atendimentoControllerEncerrarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type atendimentoControllerEncerrarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type atendimentoControllerEncerrarResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type atendimentoControllerEncerrarResponse409 = {
+  data: ProblemDetailsDto
+  status: 409
+}
+
+export type atendimentoControllerEncerrarResponseSuccess = (atendimentoControllerEncerrarResponse200) & {
+  headers: Headers;
+};
+export type atendimentoControllerEncerrarResponseError = (atendimentoControllerEncerrarResponse400 | atendimentoControllerEncerrarResponse401 | atendimentoControllerEncerrarResponse404 | atendimentoControllerEncerrarResponse409) & {
+  headers: Headers;
+};
+
+export type atendimentoControllerEncerrarResponse = (atendimentoControllerEncerrarResponseSuccess | atendimentoControllerEncerrarResponseError)
+
+export const getAtendimentoControllerEncerrarUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/atendimento/fim`
+}
+
+/**
+ * Passa o agendamento de EM_ATENDIMENTO para REALIZADO, grava o fim do atendimento (agora) e registra a troca no histórico, com o usuário do Shell como responsável.
+ * @summary Encerrar atendimento (US-06)
+ */
+export const atendimentoControllerEncerrar = async (id: string,
+    acaoDeAtendimentoDto: AcaoDeAtendimentoDto, options?: Parameters<typeof customFetch>[1]): Promise<atendimentoControllerEncerrarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<atendimentoControllerEncerrarResponse>(getAtendimentoControllerEncerrarUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(acaoDeAtendimentoDto)
+  }
+);}
+
+
+
+export type registrarFaltaControllerRegistrarResponse200 = {
+  data: AgendamentoDto
+  status: 200
+}
+
+export type registrarFaltaControllerRegistrarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type registrarFaltaControllerRegistrarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type registrarFaltaControllerRegistrarResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type registrarFaltaControllerRegistrarResponse409 = {
+  data: ProblemDetailsDto
+  status: 409
+}
+
+export type registrarFaltaControllerRegistrarResponseSuccess = (registrarFaltaControllerRegistrarResponse200) & {
+  headers: Headers;
+};
+export type registrarFaltaControllerRegistrarResponseError = (registrarFaltaControllerRegistrarResponse400 | registrarFaltaControllerRegistrarResponse401 | registrarFaltaControllerRegistrarResponse404 | registrarFaltaControllerRegistrarResponse409) & {
+  headers: Headers;
+};
+
+export type registrarFaltaControllerRegistrarResponse = (registrarFaltaControllerRegistrarResponseSuccess | registrarFaltaControllerRegistrarResponseError)
+
+export const getRegistrarFaltaControllerRegistrarUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/falta`
+}
+
+/**
+ * Passa o agendamento para FALTOU e registra a troca no histórico, com o motivo (opcional) como observação e o usuário do Shell como responsável. Só vale a partir de AGENDADO ou CONFIRMADO (sem chegada) e depois do horário marcado.
+ * @summary Registrar ausência do paciente (US-07)
+ */
+export const registrarFaltaControllerRegistrar = async (id: string,
+    registrarFaltaDto: RegistrarFaltaDto, options?: Parameters<typeof customFetch>[1]): Promise<registrarFaltaControllerRegistrarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<registrarFaltaControllerRegistrarResponse>(getRegistrarFaltaControllerRegistrarUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(registrarFaltaDto)
+  }
+);}
+
+
+
+export type cancelarAgendamentoControllerCancelarResponse200 = {
+  data: AgendamentoDto
+  status: 200
+}
+
+export type cancelarAgendamentoControllerCancelarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type cancelarAgendamentoControllerCancelarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type cancelarAgendamentoControllerCancelarResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type cancelarAgendamentoControllerCancelarResponse409 = {
+  data: ProblemDetailsDto
+  status: 409
+}
+
+export type cancelarAgendamentoControllerCancelarResponseSuccess = (cancelarAgendamentoControllerCancelarResponse200) & {
+  headers: Headers;
+};
+export type cancelarAgendamentoControllerCancelarResponseError = (cancelarAgendamentoControllerCancelarResponse400 | cancelarAgendamentoControllerCancelarResponse401 | cancelarAgendamentoControllerCancelarResponse404 | cancelarAgendamentoControllerCancelarResponse409) & {
+  headers: Headers;
+};
+
+export type cancelarAgendamentoControllerCancelarResponse = (cancelarAgendamentoControllerCancelarResponseSuccess | cancelarAgendamentoControllerCancelarResponseError)
+
+export const getCancelarAgendamentoControllerCancelarUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/cancelamento`
+}
+
+/**
+ * Passa o agendamento para CANCELADO, grava data, motivo e o usuário do Shell que cancelou, e registra no histórico a origem (o paciente pediu, ou a recepção confirmou com ele) e o motivo. O horário volta a ficar livre; o registro não é apagado. Só vale a partir de AGENDADO ou CONFIRMADO.
+ * @summary Cancelar agendamento (US-08)
+ */
+export const cancelarAgendamentoControllerCancelar = async (id: string,
+    cancelarAgendamentoDto: CancelarAgendamentoDto, options?: Parameters<typeof customFetch>[1]): Promise<cancelarAgendamentoControllerCancelarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<cancelarAgendamentoControllerCancelarResponse>(getCancelarAgendamentoControllerCancelarUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(cancelarAgendamentoDto)
   }
 );}
 
