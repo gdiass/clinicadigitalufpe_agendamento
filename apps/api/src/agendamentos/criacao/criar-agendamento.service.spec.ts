@@ -247,7 +247,7 @@ describe('CriarAgendamentoService', () => {
     expect(prisma.slot.findMany).toHaveBeenCalledWith({
       where: {
         inicio: { gt: SLOT.inicio },
-        disponibilidade: { profissionalId: 'prof-ana', servicoId: 'servico-fisio' },
+        disponibilidade: { profissionalId: 'prof-ana', servicoId: 'servico-fisio', modalidade: SLOT.disponibilidade.modalidade },
         agendamentos: { none: { status: { notIn: STATUS_QUE_LIBERAM_SLOT } } },
       },
       orderBy: { inicio: 'asc' },
@@ -420,14 +420,26 @@ describe('CriarAgendamentoService', () => {
       expect(prisma.agendamento.create).not.toHaveBeenCalled();
     });
 
-    it('as sugestões de horário livre começam depois de agora, não só depois do slot', async () => {
-      prisma.agendamento.findFirst.mockResolvedValueOnce({ id: 'ocupante' });
+  });
 
-      await expect(service.criar(DTO, 'usuario-1')).rejects.toBeInstanceOf(ConflictException);
-      expect(prisma.slot.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: expect.objectContaining({ inicio: { gt: SLOT.inicio } }) }),
-      );
+  it('as sugestões do HORARIO_INDISPONIVEL são só da modalidade do slot escolhido (US-10)', async () => {
+    prisma.slot.findUnique.mockResolvedValueOnce({
+      ...SLOT,
+      disponibilidade: { ...SLOT.disponibilidade, modalidade: Modalidade.REMOTO },
     });
+    prisma.agendamento.findFirst.mockResolvedValueOnce({ id: 'ocupante' });
+
+    await expect(service.criar({ ...DTO, modalidade: Modalidade.REMOTO }, RESPONSAVEL_ID)).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(prisma.slot.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          disponibilidade: expect.objectContaining({ modalidade: Modalidade.REMOTO }),
+        }),
+      }),
+    );
+  });
 });
 
 describe('ehSlotJaOcupadoNoBanco', () => {
@@ -456,6 +468,5 @@ describe('mensagemConflitoPaciente', () => {
     expect(
       mensagemConflitoPaciente(new Date('2026-10-07T02:30:00.000Z'), new Date('2026-10-07T03:00:00.000Z')),
     ).toBe('O paciente já tem agendamento em 06/10/2026, das 23:30 às 00:00.');
-  });
   });
 });

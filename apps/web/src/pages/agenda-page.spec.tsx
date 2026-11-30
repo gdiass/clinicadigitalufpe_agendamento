@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { agendaControllerObter, cancelarAgendamentoControllerCancelar } from '@/lib/api-client';
 import { emModoStandalone } from '@/lib/query-client';
-import { AgendaPage } from './agenda-page';
+import { AgendaPage, duracaoDaConsulta } from './agenda-page';
+import type { HorarioDaAgendaDto } from '@/lib/api-client/models';
 
 vi.mock('@/lib/query-client', () => ({ emModoStandalone: vi.fn(() => false) }));
 
@@ -107,6 +108,16 @@ describe('AgendaPage', () => {
     await screen.findByText('Carlos Souza Teste');
     expect(agendaControllerObter).toHaveBeenCalledWith(expect.objectContaining({ profissionalId: 'prof-1' }));
     expect(agendaControllerObter).not.toHaveBeenCalledWith(expect.objectContaining({ profissionalId: undefined }));
+  });
+
+  it('profissional sem profissionalId vinculado vê o estado vazio e não busca a agenda de todos', async () => {
+    perfilDoTeste.perfil = 'PROFISSIONAL';
+    perfilDoTeste.profissionalId = undefined;
+    vi.mocked(agendaControllerObter).mockClear();
+    renderizarAgenda();
+
+    expect(await screen.findByText('Usuário sem profissional vinculado')).toBeInTheDocument();
+    expect(agendaControllerObter).not.toHaveBeenCalled();
   });
 
   it('apagar a data no seletor mantém o dia atual', async () => {
@@ -540,5 +551,28 @@ describe('AgendaPage', () => {
     renderizarAgenda();
 
     expect(await screen.findByText('SÁB. 10 DE OUT')).toBeInTheDocument();
+  });
+});
+
+describe('duracaoDaConsulta', () => {
+  const slot = (inicio: string, fim: string, slotId: string | null = 's') =>
+    ({ inicio, fim, slotId }) as unknown as HorarioDaAgendaDto;
+
+  it('uma duração só', () => {
+    expect(duracaoDaConsulta([slot('2026-11-23T11:00:00Z', '2026-11-23T11:30:00Z')])).toBe('30');
+  });
+
+  it('dia com durações misturadas mostra todas, não só a do primeiro slot', () => {
+    expect(
+      duracaoDaConsulta([
+        slot('2026-11-23T11:00:00Z', '2026-11-23T11:30:00Z'),
+        slot('2026-11-23T12:00:00Z', '2026-11-23T12:50:00Z'),
+        slot('2026-11-23T13:00:00Z', '2026-11-23T13:30:00Z'),
+      ]),
+    ).toBe('30 e 50');
+  });
+
+  it('encaixe (sem slot) não conta; sem slot nenhum, null', () => {
+    expect(duracaoDaConsulta([slot('2026-11-23T11:00:00Z', '2026-11-23T11:20:00Z', null)])).toBeNull();
   });
 });

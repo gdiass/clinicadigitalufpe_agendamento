@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarPlus, Plus, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PACIENTES_QUERY_KEY, usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
+import { LoadingState, ErrorState } from '@/components/ui/state-feedback';
 import { cadastroControllerCadastrarPaciente } from '@/lib/api-client';
 import type { CadastrarPacienteDto, PacienteDto } from '@/lib/api-client/models';
 import { mensagemDoErro, registrarNomesDePacientes } from './agendamento-detalhe/formatacao';
@@ -144,14 +145,17 @@ export function PacientesPage() {
     return () => window.clearTimeout(temporizador);
   }, [toast]);
 
+  const [salvando, setSalvando] = useState(false);
+
   useEffect(() => {
-    if (!modalAberto) return;
+    // Enquanto o POST está em andamento, o modal não fecha: o erro da API precisa de onde aparecer.
+    if (!modalAberto || salvando) return;
     const fecharPorEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setModalAberto(false);
     };
     window.addEventListener('keydown', fecharPorEscape);
     return () => window.removeEventListener('keydown', fecharPorEscape);
-  }, [modalAberto]);
+  }, [modalAberto, salvando]);
 
   function abrirModal() {
     setNomeCivil('');
@@ -164,6 +168,7 @@ export function PacientesPage() {
   }
 
   function fecharModal() {
+    if (salvando) return;
     setModalAberto(false);
     setErro('');
   }
@@ -197,6 +202,8 @@ export function PacientesPage() {
       if (resposta.status === 201) return resposta.data;
       throw resposta.data;
     },
+    onMutate: () => setSalvando(true),
+    onSettled: () => setSalvando(false),
     onSuccess: (paciente) => {
       // Entra na lista na hora; o refetch confirma com o Cadastro.
       registrarNomesDePacientes([paciente]);
@@ -254,6 +261,15 @@ export function PacientesPage() {
           Cadastrar paciente
         </button>
       </header>
+
+      {pacientesQuery.isLoading && <LoadingState message="Carregando pacientes do Cadastro..." />}
+      {pacientesQuery.isError && (
+        <ErrorState
+          title="Não foi possível carregar os pacientes do Cadastro"
+          message={mensagemDoErro(pacientesQuery.error, 'Tente novamente em instantes.')}
+          onRetry={() => void pacientesQuery.refetch()}
+        />
+      )}
 
       <section className="pacientes-grid" aria-label="Lista de pacientes">
         {pacientes.map((paciente) => (
@@ -329,6 +345,7 @@ export function PacientesPage() {
                 type="button"
                 aria-label="Fechar cadastro"
                 onClick={fecharModal}
+                disabled={salvando}
               >
                 <X aria-hidden="true" />
               </button>
@@ -425,6 +442,7 @@ export function PacientesPage() {
                   type="button"
                   className="pacientes-modal-cancelar"
                   onClick={fecharModal}
+                  disabled={salvando}
                 >
                   Cancelar
                 </button>

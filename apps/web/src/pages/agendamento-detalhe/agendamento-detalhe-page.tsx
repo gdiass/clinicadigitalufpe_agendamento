@@ -12,7 +12,7 @@ import {
 import type { AgendamentoDto } from '@/lib/api-client/models';
 import { ACOES_DO_DETALHE, type AcaoDoDetalhe } from './acoes';
 import { aplicarNaAgenda } from './cache-da-agenda';
-import { LinkSalaVirtual } from './sala-virtual';
+import { LinkSalaVirtual, salaVirtualAberta } from './sala-virtual';
 import './agendamento-detalhe-page.css';
 import {
   formatarData,
@@ -68,7 +68,11 @@ function DadosDoAgendamento({
         <Campo rotulo="Modalidade">{textoModalidade(agendamento.modalidade)}</Campo>
         {agendamento.salaVirtual && (
           <Campo rotulo="Sala virtual (Telessaúde)">
-            <LinkSalaVirtual link={agendamento.salaVirtual.link} />
+            {salaVirtualAberta(agendamento.status) ? (
+              <LinkSalaVirtual link={agendamento.salaVirtual.link} />
+            ) : (
+              <span>Sala encerrada ({textoStatus(agendamento.status)}).</span>
+            )}
           </Campo>
         )}
         {agendamento.motivo && <Campo rotulo="Motivo">{agendamento.motivo}</Campo>}

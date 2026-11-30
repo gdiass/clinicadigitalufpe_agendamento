@@ -66,6 +66,19 @@ describe('Cadastro (e2e) — pacientes cadastrados pela recepção chegam ao Nov
     expect(resposta.body.errors.telefone).toContain('é obrigatório.');
   });
 
+  it.each([
+    ['dia que não existe', '2023-02-30'],
+    ['mês que não existe', '2023-13-01'],
+    ['data no futuro', '2999-01-01'],
+  ])('POST recusa com 400 dataNascimento inválida (%s)', async (_caso, dataNascimento) => {
+    const resposta = await request(app.getHttpServer())
+      .post(ROTA)
+      .send({ nomeCivil: 'Paciente Data E2E', dataNascimento, telefone: '81900000000' })
+      .expect(400);
+
+    expect(resposta.body.errors.dataNascimento).toContain('deve ser uma data válida e não pode estar no futuro.');
+  });
+
   it('o paciente recém-cadastrado pode ser agendado (POST /agendamentos aceita o id novo)', async () => {
     const paciente = await request(app.getHttpServer())
       .post(ROTA)

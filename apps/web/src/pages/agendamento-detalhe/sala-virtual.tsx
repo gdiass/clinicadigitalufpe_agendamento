@@ -1,7 +1,15 @@
 import { Video } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import type { Modalidade } from '@/lib/api-client/models';
+import type { Modalidade, StatusAgendamento } from '@/lib/api-client/models';
 import './sala-virtual.css';
+
+/** Status em que o atendimento ainda pode acontecer: só neles faz sentido oferecer a entrada na sala. */
+const STATUS_COM_SALA_ABERTA: StatusAgendamento[] = ['AGENDADO', 'CONFIRMADO', 'CHEGOU', 'EM_ATENDIMENTO'];
+
+/** Cancelado, remarcado, falta ou realizado: a sala não é mais oferecida, mesmo com o link gravado. */
+export function salaVirtualAberta(status: StatusAgendamento): boolean {
+  return STATUS_COM_SALA_ABERTA.includes(status);
+}
 
 /**
  * Link de entrada na sala virtual do Telessaúde (US-10). Abre em nova aba para a

@@ -189,6 +189,22 @@ describe('AgendamentoDetalhePage (T05)', () => {
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     });
 
+    it.each(['REALIZADO', 'CANCELADO', 'FALTOU'] as const)('agendamento %s não oferece entrar na sala', async (status) => {
+      vi.mocked(agendamentosControllerObter).mockResolvedValue({
+        status: 200,
+        data: agendamentoDeTeste({
+          status,
+          modalidade: 'REMOTO',
+          salaVirtual: { id: 'sala-1', link: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1' },
+        }),
+        headers: new Headers(),
+      });
+      renderizar();
+
+      expect(await screen.findByText(/Sala encerrada/)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Entrar na sala virtual/ })).not.toBeInTheDocument();
+    });
+
     it('presencial não mostra sala virtual', async () => {
       renderizar();
 

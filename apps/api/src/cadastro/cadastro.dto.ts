@@ -1,9 +1,24 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateBy } from 'class-validator';
+import { diaEmRecife, ehDataValida } from '../disponibilidades/horario';
 
 const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/;
 const TAMANHO_MAXIMO_NOME = 200;
+
+/** Dia que existe no calendário (recusa 2023-02-30) e não está no futuro, pelo fuso da clínica. */
+function DataDeNascimentoValida() {
+  return ValidateBy(
+    {
+      name: 'dataDeNascimentoValida',
+      validator: {
+        validate: (valor: unknown) =>
+          typeof valor === 'string' && ehDataValida(valor) && valor <= diaEmRecife(new Date()),
+      },
+    },
+    { message: 'dataNascimento deve ser uma data válida e não pode estar no futuro.' },
+  );
+}
 
 /** Tira espaços das pontas; texto vazio vira undefined, para o campo opcional ser ignorado. */
 function texto({ value }: { value: unknown }): unknown {
@@ -86,6 +101,7 @@ export class CadastrarPacienteDto {
   @ApiProperty({ description: 'Data de nascimento (AAAA-MM-DD)', example: '1990-05-12' })
   @IsNotEmpty({ message: 'dataNascimento é obrigatória.' })
   @Matches(FORMATO_DATA, { message: 'dataNascimento deve estar no formato AAAA-MM-DD.' })
+  @DataDeNascimentoValida()
   dataNascimento!: string;
 
   @ApiProperty({ description: 'Telefone de contato', example: '(81) 99999-0000', maxLength: 30 })
