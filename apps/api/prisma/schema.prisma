@@ -112,6 +112,9 @@ model Slot {
   @@map("slots")
 }
 
+/// Restrição que o Prisma não modela e que está só na migration
+/// 20261126_agendamento_slot_ocupado_uma_vez: índice único parcial que impede
+/// dois agendamentos fora de CANCELADO e REMARCADO no mesmo slot.
 model Agendamento {
   id                    String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   slotId                String?            @map("slot_id") @db.Uuid

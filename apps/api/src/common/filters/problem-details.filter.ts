@@ -24,6 +24,18 @@ const HTTP_STATUS_CODES: Record<number, { code: string; title: string }> = {
   [HttpStatus.SERVICE_UNAVAILABLE]: { code: 'SERVICE_UNAVAILABLE', title: 'Serviço indisponível' },
 };
 
+/**
+ * Diz se o valor é um objeto literal, usado para aceitar `extensions` só quando vem como mapa de campos.
+ */
+function ehObjetoSimples(valor: unknown): valor is Record<string, unknown> {
+  return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
+}
+
+/**
+ * Converte qualquer exceção em ProblemDetails (RFC 7807). Uma HttpException pode mandar
+ * `extensions` no corpo: os campos dele vão para a raiz da resposta (membros de extensão
+ * da RFC), sem sobrescrever os campos padrão.
+ */
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemDetailsFilter.name);
@@ -49,6 +61,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     let code = 'INTERNAL_SERVER_ERROR';
     let detail = 'Ocorreu um erro inesperado no servidor.';
     let errors: Record<string, string[]> | undefined = undefined;
+    let extensions: Record<string, unknown> = {};
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -88,6 +101,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         if (typeof errorRecord.title === 'string') {
           title = errorRecord.title;
         }
+        if (ehObjetoSimples(errorRecord.extensions)) {
+          extensions = errorRecord.extensions;
+        }
       }
     } else {
       const err = exception instanceof Error ? exception : new Error(String(exception));
@@ -101,7 +117,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
 
     const type = `https://appstart.example/problems/${code.toLowerCase().replace(/_/g, '-')}`;
 
-    const problem: ProblemDetailsDto = {
+    const problem: ProblemDetailsDto & Record<string, unknown> = {
+      ...extensions,
       type,
       title,
       status,
