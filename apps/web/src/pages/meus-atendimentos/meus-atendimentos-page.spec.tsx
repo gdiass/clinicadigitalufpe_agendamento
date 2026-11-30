@@ -227,4 +227,18 @@ describe('MeusAtendimentosPage (T08, US-06)', () => {
     expect(linhaRemota.getByRole('link', { name: /Entrar na sala/ })).toHaveAttribute('href', 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1');
     expect(within(linhaDe('Luana Teste Silva')).queryByRole('link', { name: /Entrar na sala/ })).not.toBeInTheDocument();
   });
+
+  it('atendimento remoto encerrado (realizado ou falta) não oferece entrar na sala', async () => {
+    const link = 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1';
+    const realizado = horario('a1', CARLOS, 'REALIZADO', '09:00');
+    const faltou = horario('a2', LUANA, 'FALTOU', '10:00');
+    agendaCom([
+      { ...realizado, modalidade: 'REMOTO', agendamento: { ...realizado.agendamento!, linkSalaVirtual: link } },
+      { ...faltou, modalidade: 'REMOTO', agendamento: { ...faltou.agendamento!, linkSalaVirtual: link } },
+    ]);
+    renderizar();
+
+    await screen.findByRole('link', { name: 'Carlos Souza Teste' });
+    expect(screen.queryByRole('link', { name: /Entrar na sala/ })).not.toBeInTheDocument();
+  });
 });

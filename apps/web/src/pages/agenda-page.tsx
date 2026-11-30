@@ -34,7 +34,7 @@ import {
   STATUS_QUE_ACEITAM_CANCELAMENTO,
   validarCancelamento,
 } from './agendamento-detalhe/acoes/cancelar';
-import { LinkSalaVirtual, SeloRemoto } from './agendamento-detalhe/sala-virtual';
+import { LinkSalaVirtual, salaVirtualAberta, SeloRemoto } from './agendamento-detalhe/sala-virtual';
 import { useAgora } from './agendamento-detalhe/use-agora';
 import './agenda-page.css';
 
@@ -70,11 +70,21 @@ function formatarDataCompleta(data: string) {
   }).format(new Date(ano, mes - 1, dia));
 }
 
-/** Duração (minutos) das consultas do profissional, pela primeira linha com slot; null se não houver. */
-function duracaoDaConsulta(horarios: HorarioDaAgendaDto[]): number | null {
-  const comSlot = horarios.find((horario) => horario.slotId !== null);
-  if (!comSlot) return null;
-  return Math.round((new Date(comSlot.fim).getTime() - new Date(comSlot.inicio).getTime()) / 60_000);
+/**
+ * Texto das durações (minutos) das consultas do profissional no dia, olhando todos os slots:
+ * "30" ou, num dia com durações misturadas, "30 e 50". null se não houver slot.
+ */
+export function duracaoDaConsulta(horarios: HorarioDaAgendaDto[]): string | null {
+  const duracoes = [
+    ...new Set(
+      horarios
+        .filter((horario) => horario.slotId !== null)
+        .map((horario) => Math.round((new Date(horario.fim).getTime() - new Date(horario.inicio).getTime()) / 60_000)),
+    ),
+  ].sort((a, b) => a - b);
+  if (duracoes.length === 0) return null;
+  if (duracoes.length === 1) return String(duracoes[0]);
+  return `${duracoes.slice(0, -1).join(', ')} e ${duracoes[duracoes.length - 1]}`;
 }
 
 function formatarCancelamentoDetalhe(inicio: string) {
@@ -158,6 +168,9 @@ export function AgendaPage() {
 
   // O profissional só vê a própria agenda: o filtro vem do perfil, nunca de uma escolha na tela.
   const profissionalDoFiltro = perfil === 'PROFISSIONAL' ? (profissionalId ?? '') : profissionalSelecionado;
+  // Profissional cujo usuário ainda não tem profissionalId (Shell real, DS-63): sem o id, a busca
+  // sairia sem filtro e mostraria a agenda de todos. Mostra o estado vazio, como a T08.
+  const profissionalSemVinculo = !perfilLoading && perfil === 'PROFISSIONAL' && !profissionalId;
   const agora = useAgora();
 
   useEffect(() => {
@@ -206,7 +219,7 @@ export function AgendaPage() {
       throw response.data;
     },
     // Espera o perfil: sem isso o profissional veria, por um instante, a agenda de todos.
-    enabled: !perfilLoading,
+    enabled: !perfilLoading && !profissionalSemVinculo,
   });
 
   const modoStandalone = emModoStandalone();
@@ -545,7 +558,12 @@ export function AgendaPage() {
         </div>
       </section>
 
-      {(agendaQuery.isLoading && !modoStandalone) ? (
+      {profissionalSemVinculo && !modoStandalone ? (
+        <EmptyState
+          title="Usuário sem profissional vinculado"
+          description="Seu usuário ainda não está vinculado a um profissional do Cadastro. Fale com a coordenação da clínica."
+        />
+      ) : (agendaQuery.isLoading && !modoStandalone) ? (
         <div className="rounded-xl border border-line bg-surface">
           <LoadingState message="Carregando agenda do dia..." />
         </div>
@@ -710,7 +728,7 @@ export function AgendaPage() {
                               <p className="mt-1.5 text-sm text-muted">
                                 {textoTipoAtendimento(agendamento.tipoAtendimento)}
                               </p>
-                              {agendamento.linkSalaVirtual && (
+                              {agendamento.linkSalaVirtual && salaVirtualAberta(status) && (
                                 <div className="mt-1.5">
                                   <LinkSalaVirtual link={agendamento.linkSalaVirtual} />
                                 </div>

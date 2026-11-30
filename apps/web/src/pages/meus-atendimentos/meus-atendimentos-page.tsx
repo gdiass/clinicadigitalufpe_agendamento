@@ -19,7 +19,7 @@ import {
   textoTipoAtendimento,
   varianteStatus,
 } from '../agendamento-detalhe/formatacao';
-import { LinkSalaVirtual, SeloRemoto } from '../agendamento-detalhe/sala-virtual';
+import { LinkSalaVirtual, salaVirtualAberta, SeloRemoto } from '../agendamento-detalhe/sala-virtual';
 import { EncerrarAtendimentoAcao, IniciarAtendimentoAcao } from './acoes-de-atendimento';
 import './meus-atendimentos-page.css';
 
@@ -172,7 +172,7 @@ export function MeusAtendimentosPage() {
               </div>
 
               <div className="t08-acoes">
-                {agendamento.linkSalaVirtual && <LinkSalaVirtual link={agendamento.linkSalaVirtual} rotulo="Entrar na sala" />}
+                {agendamento.linkSalaVirtual && salaVirtualAberta(agendamento.status) && <LinkSalaVirtual link={agendamento.linkSalaVirtual} rotulo="Entrar na sala" />}
                 <LinkProntuario status={agendamento.status} />
                 <SituacaoSemAcao status={agendamento.status} />
                 <IniciarAtendimentoAcao

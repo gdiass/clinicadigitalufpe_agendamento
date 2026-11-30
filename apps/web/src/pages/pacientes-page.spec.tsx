@@ -102,6 +102,51 @@ describe('PacientesPage', () => {
     expect(screen.getByRole('dialog', { name: 'Cadastro rápido de paciente' })).toBeInTheDocument();
   });
 
+  it('não fecha o modal enquanto salva (Esc, Cancelar, X ou clique fora) e mostra o erro da API nele', async () => {
+    let responder!: (valor: unknown) => void;
+    vi.mocked(cadastroControllerCadastrarPaciente).mockReturnValue(new Promise((resolve) => (responder = resolve)) as never);
+    renderizar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar paciente' }));
+    preencherObrigatorios();
+    fireEvent.click(screen.getByRole('button', { name: 'Salvar paciente' }));
+    expect(await screen.findByRole('button', { name: 'Salvando...' })).toBeDisabled();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar cadastro' }));
+    fireEvent.mouseDown(screen.getByRole('dialog').parentElement as HTMLElement);
+    expect(screen.getByRole('dialog', { name: 'Cadastro rápido de paciente' })).toBeInTheDocument();
+
+    responder({
+      status: 400,
+      data: { status: 400, title: 'Dados inválidos', detail: 'Um ou mais campos precisam ser corrigidos.' },
+      headers: new Headers(),
+    });
+    expect(await screen.findByText('Um ou mais campos precisam ser corrigidos.')).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Cadastro rápido de paciente' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog', { name: 'Cadastro rápido de paciente' })).not.toBeInTheDocument();
+  });
+
+  it('mostra carregando e, se o Cadastro falhar (ex.: provider http com 501), o erro com tentar de novo', async () => {
+    vi.mocked(cadastroControllerListarPacientes).mockResolvedValue({
+      status: 501,
+      data: { status: 501, title: 'Not Implemented', detail: 'Cadastro ainda não integrado.' },
+      headers: new Headers(),
+    } as never);
+    renderizar();
+
+    expect(screen.getByText('Carregando pacientes do Cadastro...')).toBeInTheDocument();
+    expect(await screen.findByText('Não foi possível carregar os pacientes do Cadastro')).toBeInTheDocument();
+    expect(screen.getByText('Cadastro ainda não integrado.')).toBeInTheDocument();
+
+    vi.mocked(cadastroControllerListarPacientes).mockResolvedValue({ status: 200, data: [CARLOS], headers: new Headers() });
+    fireEvent.click(screen.getByRole('button', { name: /Tentar novamente/ }));
+    expect(await screen.findByRole('heading', { name: 'Carlos Souza Teste' })).toBeInTheDocument();
+  });
+
   it('fecha o aviso manualmente', () => {
     renderizar();
 
