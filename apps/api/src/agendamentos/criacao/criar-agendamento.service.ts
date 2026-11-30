@@ -218,14 +218,15 @@ export class CriarAgendamentoService {
     db: Prisma.TransactionClient,
     slot: SlotEscolhido,
   ): Promise<HorarioLivreSugeridoDto[]> {
-    // Só sugere horários que ainda não começaram.
-    const aPartirDe = new Date(Math.max(slot.inicio.getTime(), Date.now()));
+    // Sugere só depois do slot escolhido (que já foi conferido como futuro em criar) e na mesma
+    // modalidade: com "Remoto" marcado na T03, uma sugestão presencial seria recusada ao clicar.
     const livres = await db.slot.findMany({
       where: {
-        inicio: { gt: aPartirDe },
+        inicio: { gt: slot.inicio },
         disponibilidade: {
           profissionalId: slot.disponibilidade.profissionalId,
           servicoId: slot.disponibilidade.servicoId,
+          modalidade: slot.disponibilidade.modalidade,
         },
         agendamentos: { none: { status: { notIn: STATUS_QUE_LIBERAM_SLOT } } },
       },
