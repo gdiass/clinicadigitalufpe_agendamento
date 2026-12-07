@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Plus, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
+import { useBuscaPacientes } from './novo-agendamento/use-busca-pacientes';
 import './novo-agendamento-page.css';
 
 interface PacienteOpcao {
   id: string;
   nome: string;
-  nascidoEm?: string;
+  dataNascimento?: string;
   cns?: string;
 }
 
@@ -17,15 +18,6 @@ interface ProfissionalOpcao {
   duracaoMinutos: number;
   grade: string[];
 }
-
-const PACIENTES_DEMO: PacienteOpcao[] = [
-  { id: 'maya-oliveira', nome: 'Maya Oliveira' },
-  { id: 'larissa-fernandes', nome: 'Larissa Fernandes' },
-  { id: 'ana-paula-mendes', nome: 'Ana Paula Mendes' },
-  { id: '00000000-0000-4000-a000-000000000020', nome: 'Carlos Souza Teste' },
-  { id: '00000000-0000-4000-a000-000000000021', nome: 'Luana Teste Silva' },
-  { id: '00000000-0000-4000-a000-000000000022', nome: 'Maria Teste Oliveira' },
-];
 
 const PROFISSIONAIS_DEMO: ProfissionalOpcao[] = [
   {
@@ -62,6 +54,7 @@ const PROFISSIONAIS_DEMO: ProfissionalOpcao[] = [
 ];
 
 const DATA_DEMO = '2026-10-02';
+const TERMO_MINIMO = 2;
 
 function formatarHora(iso: string) {
   return new Intl.DateTimeFormat('pt-BR', {
@@ -69,6 +62,12 @@ function formatarHora(iso: string) {
     minute: '2-digit',
     timeZone: 'America/Recife',
   }).format(new Date(iso));
+}
+
+function formatarData(dataIso?: string) {
+  if (!dataIso) return 'não informada';
+  const [ano, mes, dia] = dataIso.split('-');
+  return `${dia}/${mes}/${ano}`;
 }
 
 function abrirCalendario(input: HTMLInputElement) {
@@ -83,8 +82,12 @@ function abrirCalendario(input: HTMLInputElement) {
 export function NovoAgendamentoPage() {
   const [searchParams] = useSearchParams();
 
-  const [pacientes, setPacientes] = useState<PacienteOpcao[]>(PACIENTES_DEMO);
-  const [pacienteSelecionado, setPacienteSelecionado] = useState('maya-oliveira');
+  const [termoBusca, setTermoBusca] = useState('');
+  const [pacienteEscolhido, setPacienteEscolhido] = useState<PacienteOpcao | null>(null);
+  const busca = useBuscaPacientes(termoBusca);
+  const termoCurto =
+    termoBusca.trim().length > 0 && termoBusca.trim().length < TERMO_MINIMO;
+
   const [profissionalSelecionado, setProfissionalSelecionado] = useState(
     searchParams.get('profissional') || 'demo-camila',
   );
@@ -141,6 +144,11 @@ export function NovoAgendamentoPage() {
     profissionalAtual?.grade.includes(horarioSelecionado) &&
     !horariosOcupados.has(horarioSelecionado);
 
+  function escolherPaciente(paciente: PacienteOpcao) {
+    setPacienteEscolhido(paciente);
+    setTermoBusca('');
+  }
+
   function confirmarCadastroRapido() {
     if (!nomeCadastroRapido.trim()) {
       setErroCadastroRapido('Informe o nome completo do paciente.');
@@ -150,11 +158,10 @@ export function NovoAgendamentoPage() {
     const novoPaciente: PacienteOpcao = {
       id: `paciente-${Date.now()}`,
       nome: nomeCadastroRapido.trim(),
-      nascidoEm: nascimentoCadastroRapido || undefined,
+      dataNascimento: nascimentoCadastroRapido || undefined,
       cns: cnsCadastroRapido.trim() || undefined,
     };
-    setPacientes((atuais) => [novoPaciente, ...atuais]);
-    setPacienteSelecionado(novoPaciente.id);
+    setPacienteEscolhido(novoPaciente);
     setMostrarCadastroRapido(false);
     setNomeCadastroRapido('');
     setNascimentoCadastroRapido('');
@@ -163,12 +170,12 @@ export function NovoAgendamentoPage() {
   }
 
   function confirmarAgendamento() {
-    if (!pacienteSelecionado || !profissionalAtual || !horarioLivreAtual) {
+    if (!pacienteEscolhido || !profissionalAtual || !horarioLivreAtual) {
       setFeedback('Selecione paciente, profissional e um horário disponível.');
       return;
     }
     setFeedback(
-      `Agendamento confirmado para ${pacientes.find((paciente) => paciente.id === pacienteSelecionado)?.nome} às ${horarioSelecionado}.`,
+      `Agendamento confirmado para ${pacienteEscolhido.nome} às ${horarioSelecionado}.`,
     );
   }
 
@@ -217,22 +224,76 @@ export function NovoAgendamentoPage() {
         <section className="novo-agendamento-card novo-agendamento-dados" aria-labelledby="dados-consulta">
           <h2 id="dados-consulta">1. Dados da consulta</h2>
 
-          <label className="novo-agendamento-field">
-            <span>Paciente</span>
-            <span className="novo-agendamento-select">
-              <select
-                value={pacienteSelecionado}
-                onChange={(event) => setPacienteSelecionado(event.target.value)}
-              >
-                {pacientes.map((paciente) => (
-                  <option key={paciente.id} value={paciente.id}>
-                    {paciente.nome}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown aria-hidden="true" />
-            </span>
-          </label>
+          {pacienteEscolhido ? (
+            <div className="novo-agendamento-paciente-escolhido">
+              <span className="novo-agendamento-paciente-rotulo">Paciente</span>
+              <strong>{pacienteEscolhido.nome}</strong>
+              <span>
+                Nascimento: {formatarData(pacienteEscolhido.dataNascimento)}
+                {pacienteEscolhido.cns ? ` · CNS ${pacienteEscolhido.cns}` : ''}
+              </span>
+              <button type="button" onClick={() => setPacienteEscolhido(null)}>
+                Trocar paciente
+              </button>
+            </div>
+          ) : (
+            <>
+              <label className="novo-agendamento-field">
+                <span>Paciente</span>
+                <input
+                  type="search"
+                  aria-label="Pesquisar paciente"
+                  placeholder="Nome ou CNS (mínimo 2 caracteres)"
+                  value={termoBusca}
+                  onChange={(event) => setTermoBusca(event.target.value)}
+                />
+              </label>
+
+              {termoCurto && (
+                <p className="novo-agendamento-busca-aviso">
+                  Digite ao menos {TERMO_MINIMO} caracteres para pesquisar.
+                </p>
+              )}
+
+              {busca.buscando && (
+                <p className="novo-agendamento-busca-aviso" role="status">
+                  Pesquisando…
+                </p>
+              )}
+
+              {busca.erro && (
+                <p className="novo-agendamento-busca-erro" role="alert">
+                  Não foi possível pesquisar pacientes. Tente novamente.
+                </p>
+              )}
+
+              {busca.semResultado && (
+                <div className="novo-agendamento-sem-resultado" role="status">
+                  <strong>Nenhum paciente encontrado</strong>
+                  <span>
+                    A Agenda não cria paciente. Procure o módulo de Cadastro para registrar
+                    essa pessoa e depois pesquise de novo.
+                  </span>
+                </div>
+              )}
+
+              {busca.pacientes.length > 0 && (
+                <ul className="novo-agendamento-resultados" aria-label="Pacientes encontrados">
+                  {busca.pacientes.map((paciente) => (
+                    <li key={paciente.id}>
+                      <button type="button" onClick={() => escolherPaciente(paciente)}>
+                        <strong>{paciente.nome}</strong>
+                        <span>
+                          Nascimento: {formatarData(paciente.dataNascimento)}
+                          {paciente.cns ? ` · CNS ${paciente.cns}` : ''}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
 
           <label className="novo-agendamento-field">
             <span>Profissional</span>
@@ -278,7 +339,7 @@ export function NovoAgendamentoPage() {
           <button
             type="button"
             className="novo-agendamento-confirmar"
-            disabled={!pacienteSelecionado || !profissionalAtual || !horarioLivreAtual}
+            disabled={!pacienteEscolhido || !profissionalAtual || !horarioLivreAtual}
             onClick={confirmarAgendamento}
           >
             Confirmar agendamento
