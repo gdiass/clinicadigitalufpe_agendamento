@@ -63,7 +63,9 @@ export class CadastroMockProvider implements CadastroProvider {
     if (busca === '') {
       return [];
     }
-    return PACIENTES.filter((p) => normalizar(p.nome).includes(busca));
+        return PACIENTES.filter(
+      (p) => normalizar(p.nome).includes(busca) || (p.cns ?? '').includes(busca),
+    );
   }
 
   async obterPaciente(id: string): Promise<Paciente | null> {
