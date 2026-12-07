@@ -1109,6 +1109,74 @@
         ]
       }
     },
+    "/api/v1/cadastro/pacientes": {
+      "get": {
+        "description": "Busca pacientes no Cadastro por parte do nome ou pelo número do CNS. Devolve lista vazia quando ninguém combina. A Agenda não cria paciente.",
+        "operationId": "CadastroController_buscarPacientes",
+        "parameters": [
+          {
+            "name": "termo",
+            "required": true,
+            "in": "query",
+            "description": "Parte do nome ou número do CNS do paciente",
+            "schema": {
+              "minLength": 2,
+              "example": "Carlos Sou",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Pacientes encontrados (lista vazia se nenhum combina)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PacienteDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Termo ausente ou curto demais",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "Integração com o Cadastro ainda não implementada (CADASTRO_PROVIDER=http)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Pesquisar pacientes (US-02)",
+        "tags": [
+          "cadastro"
+        ]
+      }
+    },
     "/api/v1/agenda": {
       "get": {
         "description": "Horários livres e agendamentos do dia, com o estado de cada um, em ordem de início. Filtra por profissional e serviço; sem filtro, mostra todos os profissionais (visão da recepção na T01).",
@@ -2295,6 +2363,36 @@
         "required": [
           "id",
           "nome"
+        ]
+      },
+      "PacienteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identificador do paciente (id do Cadastro)",
+            "example": "00000000-0000-4000-a000-000000000020"
+          },
+          "nome": {
+            "type": "string",
+            "description": "Nome do paciente",
+            "example": "Carlos Souza Teste"
+          },
+          "dataNascimento": {
+            "type": "string",
+            "description": "Data de nascimento (AAAA-MM-DD), usada para distinguir homônimos",
+            "example": "1985-03-12"
+          },
+          "cns": {
+            "type": "string",
+            "description": "Número do Cartão Nacional de Saúde (CNS), quando o paciente tem",
+            "example": "700000000000001"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "dataNascimento"
         ]
       },
       "AgendamentoDaAgendaDto": {
