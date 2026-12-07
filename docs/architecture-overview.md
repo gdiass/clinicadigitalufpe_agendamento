@@ -209,7 +209,8 @@ Quem criar agendamento por outro caminho (remarcação, encaixe) deve usar as me
 | `GET` | `/api/v1/disponibilidades` | Shell (`ShellAuthGuard`) | `USER` | Lista disponibilidades com slots livres/ocupados, por profissional e período |
 | `GET` | `/api/v1/cadastro/profissionais` | Shell (`ShellAuthGuard`) | `USER` | Lista os profissionais do Cadastro (filtros das telas da Agenda, DS-63) |
 | `GET` | `/api/v1/cadastro/servicos` | Shell (`ShellAuthGuard`) | `USER` | Lista os serviços do Cadastro (filtros das telas da Agenda, DS-63) |
-| `GET` | `/api/v1/cadastro/clinicas` | Shell (`ShellAuthGuard`) | `USER` | Lista as clínicas do Cadastro (filtros das telas da Agenda, DS-63) |    
+| `GET` | `/api/v1/cadastro/clinicas` | Shell (`ShellAuthGuard`) | `USER` | Lista as clínicas do Cadastro (filtros das telas da Agenda, DS-63) | 
+| `GET` | `/api/v1/cadastro/pacientes` | Shell (`ShellAuthGuard`) | `USER` | Pesquisa pacientes do Cadastro por parte do nome ou CNS; devolve lista vazia se ninguém combina (US-02) |   
 | `POST` | `/api/v1/agendamentos` | Shell (`ShellAuthGuard`) | `USER` | Agenda o paciente em um slot livre: nasce `AGENDADO`, com bloqueio de conflito do profissional e do paciente (US-03, DS-21) |
 | `GET` | `/api/v1/agendamentos/:id` | Shell (`ShellAuthGuard`) | `USER` | Detalhe do agendamento: estado, horários, slot, participantes e histórico de status (DS-74) |
 | `GET` | `/api/v1/agenda` | Shell (`ShellAuthGuard`) | `USER` | Agenda do dia: horários livres e agendamentos com estado, por data, profissional e serviço (US-12, DS-13) |
