@@ -501,23 +501,14 @@ export function AgendaPage() {
                 <option value="diaria">Agenda diária</option>
                 <option value="semanal">Agenda semanal</option>
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-heading" />
+              <ChevronDown aria-hidden="true" className="agenda-filtro-icone" />
             </span>
           </label>
 
           <label className="block">
             <span className="mb-1.5 block text-xs font-bold text-heading">Data</span>
-            <span className="relative block h-11" style={{ height: '44px' }}>
-              <span
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 z-10 flex items-center truncate rounded-lg px-3 pr-9 text-sm font-medium"
-                style={{
-                  color: 'var(--heading)',
-                  backgroundColor: 'var(--surface)',
-                  border: '1px solid var(--line-strong)',
-                  height: '44px'
-                }}
-              >
+            <span className="agenda-data-campo">
+              <span aria-hidden="true" className="agenda-data-texto">
                 {formatarDataCompleta(dataAgenda)}
               </span>
               <input
@@ -529,10 +520,9 @@ export function AgendaPage() {
                   if (event.target.value) setDataAgenda(event.target.value);
                 }}
                 onClick={(event) => abrirCalendario(event.currentTarget)}
-                className="absolute inset-0 z-20 h-11 w-full cursor-pointer opacity-0"
-                style={{ paddingRight: '30px', color: 'transparent', WebkitTextFillColor: 'transparent', height: '44px' }}
+                className="agenda-data-input"
               />
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 z-30 h-4 w-4 -translate-y-1/2 text-heading" />
+              <ChevronDown aria-hidden="true" className="agenda-filtro-icone" />
             </span>
           </label>
 
@@ -552,7 +542,7 @@ export function AgendaPage() {
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-heading" />
+              <ChevronDown aria-hidden="true" className="agenda-filtro-icone" />
             </span>
           </label>
         </div>
