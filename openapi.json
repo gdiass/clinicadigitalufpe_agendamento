@@ -971,6 +971,88 @@
         ]
       }
     },
+    "/api/v1/agendamentos/{id}/remarcacao": {
+      "post": {
+        "description": "Cria um novo agendamento AGENDADO no slot escolhido (mesmas regras do POST /agendamentos), ligado ao original por agendamentoOrigemId, e passa o original para REMARCADO com o motivo no histórico. Responde com o novo agendamento. Se o novo horário não estiver livre, nada muda.",
+        "operationId": "RemarcarAgendamentoController_remarcar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemarcarAgendamentoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Novo agendamento criado; o original ficou REMARCADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendamentoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Motivo ausente, slot inexistente, o mesmo horário atual ou modalidade que o horário não oferece",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agendamento não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "HORARIO_INDISPONIVEL (com proximosHorariosLivres), CONFLITO_PACIENTE, HORARIO_JA_PASSOU, REMARCACAO_NAO_PERMITIDA (só AGENDADO e CONFIRMADO) ou AGENDAMENTO_ALTERADO_POR_OUTRA_OPERACAO.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflitoAoAgendarProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remarcar agendamento (US-09)",
+        "tags": [
+          "agendamentos"
+        ]
+      }
+    },
     "/api/v1/cadastro/pacientes": {
       "get": {
         "description": "Lista os pacientes do Cadastro, para a recepção escolher no Novo agendamento (T03). Com `busca`, filtra pela parte do nome (nome de exibição ou nome civil).",
@@ -2112,6 +2194,11 @@
             "description": "Agendamento original, quando este veio de uma remarcação",
             "nullable": true
           },
+          "remarcadoParaId": {
+            "type": "string",
+            "description": "Novo agendamento criado pela remarcação deste (US-09); null se não foi remarcado",
+            "nullable": true
+          },
           "historico": {
             "description": "Trocas de estado em ordem cronológica",
             "type": "array",
@@ -2150,6 +2237,7 @@
           "motivoCancelamento",
           "canceladoPorId",
           "agendamentoOrigemId",
+          "remarcadoParaId",
           "historico",
           "createdAt",
           "updatedAt"
@@ -2405,6 +2493,34 @@
         "required": [
           "motivo",
           "solicitante"
+        ]
+      },
+      "RemarcarAgendamentoDto": {
+        "type": "object",
+        "properties": {
+          "slotId": {
+            "type": "string",
+            "description": "Novo slot livre (mesmas regras da US-03)",
+            "example": "3f0c2a52-8a43-4f61-9a8b-0d3b1f9b2c11"
+          },
+          "motivo": {
+            "type": "string",
+            "description": "Motivo da remarcação. Fica no histórico do agendamento original.",
+            "example": "Solicitação do paciente",
+            "maxLength": 500
+          },
+          "modalidade": {
+            "description": "Modalidade pedida; precisa ser a que o novo horário oferece (US-10).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Modalidade"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slotId",
+          "motivo"
         ]
       },
       "PacienteDto": {

@@ -46,6 +46,7 @@ export * from './profissionalDto';
 export * from './referenciaCadastroDto';
 export * from './registrarChegadaDto';
 export * from './registrarFaltaDto';
+export * from './remarcarAgendamentoDto';
 export * from './safeUserProfileDto';
 export * from './safeUserProfileDtoRole';
 export * from './salaVirtualDto';

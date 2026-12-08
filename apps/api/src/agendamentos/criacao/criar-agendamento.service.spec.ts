@@ -75,6 +75,7 @@ function agendamentoCriado() {
         observacao: null,
       },
     ],
+    remarcacoes: [],
   };
 }
 

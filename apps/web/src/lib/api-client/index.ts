@@ -28,6 +28,7 @@ import type {
   ProfissionalDto,
   RegistrarChegadaDto,
   RegistrarFaltaDto,
+  RemarcarAgendamentoDto,
   ServicoDto,
   TaskDto,
   TasksControllerFindAllParams,
@@ -898,6 +899,80 @@ return customFetch<cancelarAgendamentoControllerCancelarResponse>(getCancelarAge
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(cancelarAgendamentoDto)
+  }
+);}
+
+
+
+export type remarcarAgendamentoControllerRemarcarResponse201 = {
+  data: AgendamentoDto
+  status: 201
+}
+
+export type remarcarAgendamentoControllerRemarcarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type remarcarAgendamentoControllerRemarcarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type remarcarAgendamentoControllerRemarcarResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type remarcarAgendamentoControllerRemarcarResponse409 = {
+  data: ConflitoAoAgendarProblemDto
+  status: 409
+}
+
+export type remarcarAgendamentoControllerRemarcarResponseSuccess = (remarcarAgendamentoControllerRemarcarResponse201) & {
+  headers: Headers;
+};
+export type remarcarAgendamentoControllerRemarcarResponseError = (remarcarAgendamentoControllerRemarcarResponse400 | remarcarAgendamentoControllerRemarcarResponse401 | remarcarAgendamentoControllerRemarcarResponse404 | remarcarAgendamentoControllerRemarcarResponse409) & {
+  headers: Headers;
+};
+
+export type remarcarAgendamentoControllerRemarcarResponse = (remarcarAgendamentoControllerRemarcarResponseSuccess | remarcarAgendamentoControllerRemarcarResponseError)
+
+export const getRemarcarAgendamentoControllerRemarcarUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/remarcacao`
+}
+
+/**
+ * Cria um novo agendamento AGENDADO no slot escolhido (mesmas regras do POST /agendamentos), ligado ao original por agendamentoOrigemId, e passa o original para REMARCADO com o motivo no histórico. Responde com o novo agendamento. Se o novo horário não estiver livre, nada muda.
+ * @summary Remarcar agendamento (US-09)
+ */
+export const remarcarAgendamentoControllerRemarcar = async (id: string,
+    remarcarAgendamentoDto: RemarcarAgendamentoDto, options?: Parameters<typeof customFetch>[1]): Promise<remarcarAgendamentoControllerRemarcarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<remarcarAgendamentoControllerRemarcarResponse>(getRemarcarAgendamentoControllerRemarcarUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(remarcarAgendamentoDto)
   }
 );}
 

@@ -3,6 +3,7 @@ import type { AgendamentoDto } from '@/lib/api-client/models';
 import { CancelarAcao } from './cancelar';
 import { RegistrarChegadaAcao } from './registrar-chegada';
 import { RegistrarFaltaAcao } from './registrar-falta';
+import { RemarcarAcao } from './remarcar';
 
 /** O que a T05 passa para cada ação. */
 export interface AcaoDoDetalheProps {
@@ -29,5 +30,6 @@ export interface AcaoDoDetalhe {
 export const ACOES_DO_DETALHE: AcaoDoDetalhe[] = [
   { id: 'registrar-chegada', Componente: RegistrarChegadaAcao },
   { id: 'registrar-falta', Componente: RegistrarFaltaAcao },
+  { id: 'remarcar', Componente: RemarcarAcao },
   { id: 'cancelar', Componente: CancelarAcao },
 ];

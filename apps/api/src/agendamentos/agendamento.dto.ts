@@ -126,6 +126,13 @@ export class AgendamentoDto {
   @ApiProperty({ description: 'Agendamento original, quando este veio de uma remarcação', nullable: true, type: String })
   agendamentoOrigemId!: string | null;
 
+  @ApiProperty({
+    description: 'Novo agendamento criado pela remarcação deste (US-09); null se não foi remarcado',
+    nullable: true,
+    type: String,
+  })
+  remarcadoParaId!: string | null;
+
   @ApiProperty({ description: 'Trocas de estado em ordem cronológica', type: [HistoricoStatusDto] })
   historico!: HistoricoStatusDto[];
 

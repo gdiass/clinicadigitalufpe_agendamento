@@ -66,6 +66,7 @@ function agendamentoConfirmado(extra: Partial<AgendamentoDetalhado> = {}): Agend
         updatedAt: new Date('2026-10-02T12:00:00.000Z'),
       },
     ],
+    remarcacoes: [],
     ...extra,
   };
 }
@@ -97,6 +98,7 @@ describe('paraAgendamentoDto', () => {
       motivoCancelamento: null,
       canceladoPorId: null,
       agendamentoOrigemId: null,
+      remarcadoParaId: null,
       salaVirtual: null,
       historico: [
         {

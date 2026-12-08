@@ -89,6 +89,11 @@ export interface AgendamentoDto {
      * @nullable
      */
   agendamentoOrigemId: string | null;
+  /**
+     * Novo agendamento criado pela remarcação deste (US-09); null se não foi remarcado
+     * @nullable
+     */
+  remarcadoParaId: string | null;
   /** Trocas de estado em ordem cronológica */
   historico: HistoricoStatusDto[];
   /** Data de criação */

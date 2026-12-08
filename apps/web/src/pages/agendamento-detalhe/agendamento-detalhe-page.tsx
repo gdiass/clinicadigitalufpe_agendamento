@@ -87,6 +87,13 @@ function DadosDoAgendamento({
         {agendamento.motivoCancelamento && (
           <Campo rotulo="Motivo do cancelamento">{agendamento.motivoCancelamento}</Campo>
         )}
+        {agendamento.remarcadoParaId && (
+          <Campo rotulo="Remarcado para">
+            <Link to={`/schedules/appointments/${agendamento.remarcadoParaId}`} className="t05-link">
+              novo agendamento
+            </Link>
+          </Campo>
+        )}
         {agendamento.agendamentoOrigemId && (
           <Campo rotulo="Remarcado a partir de">
             <Link

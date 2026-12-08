@@ -4,6 +4,8 @@ import { AgendamentoDto } from './agendamento.dto';
 export const INCLUDE_DETALHE = {
   slot: true,
   historicoStatus: { orderBy: [{ em: 'asc' }, { createdAt: 'asc' }] },
+  // Remarcação (US-09): o novo agendamento criado a partir deste, se houver.
+  remarcacoes: { select: { id: true }, orderBy: { createdAt: 'desc' }, take: 1 },
 } satisfies Prisma.AgendamentoInclude;
 
 /** Agendamento lido do banco com o slot e o histórico que o DTO precisa. */
@@ -45,6 +47,7 @@ export function paraAgendamentoDto(agendamento: AgendamentoDetalhado): Agendamen
     motivoCancelamento: agendamento.motivoCancelamento,
     canceladoPorId: agendamento.canceladoPorId,
     agendamentoOrigemId: agendamento.agendamentoOrigemId,
+    remarcadoParaId: agendamento.remarcacoes[0]?.id ?? null,
     historico: agendamento.historicoStatus.map((registro) => ({
       id: registro.id,
       statusAnterior: registro.statusAnterior,
