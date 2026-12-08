@@ -172,6 +172,7 @@ describe('Agenda do dia (e2e) — US-12 Visualizar agenda do dia do profissional
           status: 'AGENDADO',
           paciente: { id: PAC_CARLOS_ID },
           tipoAtendimento: 'CONSULTA',
+          estudante: null,
           linkSalaVirtual: null,
         },
       });

@@ -19,6 +19,11 @@ export interface AgendamentoDaAgendaDto {
   /** Tipo do atendimento */
   tipoAtendimento: TipoAtendimento;
   /**
+     * Estudante vinculado ao atendimento (US-11)
+     * @nullable
+     */
+  estudante: string | null;
+  /**
      * Link da sala virtual do Telessaúde (US-10); só no REMOTO, null no PRESENCIAL
      * @nullable
      */

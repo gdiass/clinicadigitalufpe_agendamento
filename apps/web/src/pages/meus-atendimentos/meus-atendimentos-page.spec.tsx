@@ -31,7 +31,7 @@ function horario(id: string, pacienteId: string, status: StatusAgendamento, hora
     clinica: { id: 'clin-1' },
     modalidade: 'PRESENCIAL',
     slotId: null,
-    agendamento: { id, status, paciente: { id: pacienteId }, tipoAtendimento: 'CONSULTA', linkSalaVirtual: null },
+    agendamento: { id, status, paciente: { id: pacienteId }, tipoAtendimento: 'CONSULTA', linkSalaVirtual: null, estudante: null },
   };
 }
 
@@ -110,7 +110,9 @@ describe('MeusAtendimentosPage (T08, US-06)', () => {
     expect(within(linhaDe('Carlos Souza Teste')).getByRole('button', { name: /iniciar atendimento/i })).toBeEnabled();
     expect(within(linhaDe('Luana Teste Silva')).getByRole('button', { name: /encerrar atendimento/i })).toBeEnabled();
     expect(within(linhaDe('Maria Teste Oliveira')).getByText('Aguardando chegada na recepção')).toBeInTheDocument();
-    expect(within(linhaDe('Maria Teste Oliveira')).queryByRole('button')).not.toBeInTheDocument();
+    // Sem chegada não há iniciar nem encerrar; só o vínculo do estudante (US-11), que vale antes do atendimento.
+    expect(within(linhaDe('Maria Teste Oliveira')).queryByRole('button', { name: /atendimento/i })).not.toBeInTheDocument();
+    expect(within(linhaDe('Maria Teste Oliveira')).getByRole('button', { name: 'Vincular estudante' })).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(3);
   });
 

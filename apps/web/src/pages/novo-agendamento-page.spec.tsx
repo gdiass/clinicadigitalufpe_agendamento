@@ -6,6 +6,7 @@ import {
   agendaControllerObter,
   cadastroControllerListarPacientes,
   criarAgendamentoControllerCriar,
+  vinculoControllerVincular,
 } from '@/lib/api-client';
 import type { HorarioDaAgendaDto, Modalidade } from '@/lib/api-client/models';
 import { agendamentoDeTeste } from './agendamento-detalhe/agendamento-de-teste';
@@ -29,6 +30,7 @@ vi.mock('@/lib/api-client', () => ({
   }),
   agendaControllerObter: vi.fn(),
   criarAgendamentoControllerCriar: vi.fn(),
+  vinculoControllerVincular: vi.fn(),
   cadastroControllerListarProfissionais: vi.fn().mockResolvedValue({
     status: 200,
     data: [
@@ -65,6 +67,7 @@ function horario(
           paciente: { id: extra.ocupadoPor },
           tipoAtendimento: 'CONSULTA',
           linkSalaVirtual: null,
+          estudante: null,
         }
       : null,
   };
@@ -461,6 +464,78 @@ describe('NovoAgendamentoPage (T03)', () => {
       expect(screen.getByLabelText('Profissional')).toHaveValue('');
       expect(screen.getByText('Selecione um profissional para ver os horários.')).toBeInTheDocument();
       expect(agendaControllerObter).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('T04 — estudante e preceptor (US-11)', () => {
+    beforeEach(() => {
+      vi.mocked(vinculoControllerVincular).mockReset();
+      vi.mocked(criarAgendamentoControllerCriar).mockResolvedValue({
+        status: 201,
+        data: agendamentoDeTeste({ id: 'novo-1', status: 'AGENDADO' }),
+        headers: new Headers(),
+      });
+    });
+
+    it('Cenário: estudante vinculado com preceptor — cria e vincula com o profissional do horário como preceptor', async () => {
+      vi.mocked(vinculoControllerVincular).mockResolvedValue({
+        status: 200,
+        data: agendamentoDeTeste({ id: 'novo-1', estudante: 'João Aluno Teste', preceptor: { id: PROF_ANA } }),
+        headers: new Headers(),
+      });
+      renderizar();
+      await escolherPaciente();
+      fireEvent.click(await screen.findByRole('button', { name: /09:00 Presencial livre/ }));
+      fireEvent.change(screen.getByLabelText('Estudante'), { target: { value: 'João Aluno Teste' } });
+      expect(screen.getByLabelText('Preceptor responsável')).toHaveValue(PROF_ANA);
+
+      fireEvent.click(confirmar());
+
+      await waitFor(() =>
+        expect(vinculoControllerVincular).toHaveBeenCalledWith('novo-1', {
+          estudante: 'João Aluno Teste',
+          preceptorId: PROF_ANA,
+        }),
+      );
+      expect(await screen.findByText(/Agendamento criado para Carlos Souza Teste/)).toBeInTheDocument();
+    });
+
+    it('Cenário: falha — estudante sem preceptor não deixa agendar e mostra a mensagem do Gherkin', async () => {
+      renderizar();
+      await escolherPaciente();
+      fireEvent.click(await screen.findByRole('button', { name: /09:00 Presencial livre/ }));
+      fireEvent.change(screen.getByLabelText('Estudante'), { target: { value: 'João Aluno Teste' } });
+      fireEvent.change(screen.getByLabelText('Preceptor responsável'), { target: { value: '' } });
+
+      expect(screen.getByText('É necessário um preceptor responsável')).toBeInTheDocument();
+      expect(confirmar()).toBeDisabled();
+    });
+
+    it('sem estudante, não chama o vínculo', async () => {
+      renderizar();
+      await escolherPaciente();
+      fireEvent.click(await screen.findByRole('button', { name: /09:00 Presencial livre/ }));
+      fireEvent.click(confirmar());
+
+      await screen.findByText(/Agendamento criado para/);
+      expect(vinculoControllerVincular).not.toHaveBeenCalled();
+    });
+
+    it('se o vínculo falhar, avisa que o agendamento foi criado sem o estudante', async () => {
+      vi.mocked(vinculoControllerVincular).mockResolvedValue({
+        status: 400,
+        data: { detail: 'Preceptor não encontrado no Cadastro.' } as never,
+        headers: new Headers(),
+      });
+      renderizar();
+      await escolherPaciente();
+      fireEvent.click(await screen.findByRole('button', { name: /09:00 Presencial livre/ }));
+      fireEvent.change(screen.getByLabelText('Estudante'), { target: { value: 'João' } });
+      fireEvent.click(confirmar());
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Agendamento criado, mas o estudante não foi vinculado: Preceptor não encontrado no Cadastro.',
+      );
     });
   });
 });

@@ -40,6 +40,8 @@ function detalhado(extra: Partial<AgendamentoDetalhado> = {}): AgendamentoDetalh
     motivoCancelamento: null,
     canceladoPorId: null,
     agendamentoOrigemId: null,
+    estudante: null,
+    preceptorId: null,
     salaVirtualId: null,
     linkSalaVirtual: null,
     createdAt: new Date('2026-10-01T12:00:00.000Z'),

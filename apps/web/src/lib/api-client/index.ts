@@ -31,7 +31,8 @@ import type {
   ServicoDto,
   TaskDto,
   TasksControllerFindAllParams,
-  UpdateTaskDto
+  UpdateTaskDto,
+  VincularEstudanteDto
 } from './models';
 
 import { customFetch } from './custom-fetch';
@@ -898,6 +899,80 @@ return customFetch<cancelarAgendamentoControllerCancelarResponse>(getCancelarAge
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(cancelarAgendamentoDto)
+  }
+);}
+
+
+
+export type vinculoControllerVincularResponse200 = {
+  data: AgendamentoDto
+  status: 200
+}
+
+export type vinculoControllerVincularResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type vinculoControllerVincularResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type vinculoControllerVincularResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type vinculoControllerVincularResponse409 = {
+  data: ProblemDetailsDto
+  status: 409
+}
+
+export type vinculoControllerVincularResponseSuccess = (vinculoControllerVincularResponse200) & {
+  headers: Headers;
+};
+export type vinculoControllerVincularResponseError = (vinculoControllerVincularResponse400 | vinculoControllerVincularResponse401 | vinculoControllerVincularResponse404 | vinculoControllerVincularResponse409) & {
+  headers: Headers;
+};
+
+export type vinculoControllerVincularResponse = (vinculoControllerVincularResponseSuccess | vinculoControllerVincularResponseError)
+
+export const getVinculoControllerVincularUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/vinculo`
+}
+
+/**
+ * Registra o estudante que participa do atendimento e o preceptor responsável, sem trocar o estado. Estudante exige preceptor ("É necessário um preceptor responsável"). Sem estudante, o vínculo é removido. Só antes ou no início do atendimento (AGENDADO, CONFIRMADO, CHEGOU, EM_ATENDIMENTO).
+ * @summary Vincular estudante e preceptor ao atendimento (US-11)
+ */
+export const vinculoControllerVincular = async (id: string,
+    vincularEstudanteDto: VincularEstudanteDto, options?: Parameters<typeof customFetch>[1]): Promise<vinculoControllerVincularResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<vinculoControllerVincularResponse>(getVinculoControllerVincularUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(vincularEstudanteDto)
   }
 );}
 

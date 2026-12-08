@@ -74,3 +74,4 @@ export * from './updateTaskDtoStatus';
 export * from './updateUserDto';
 export * from './updateUserDtoRole';
 export * from './userControllerListParams';
+export * from './vincularEstudanteDto';

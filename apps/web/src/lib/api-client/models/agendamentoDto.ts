@@ -89,6 +89,16 @@ export interface AgendamentoDto {
      * @nullable
      */
   agendamentoOrigemId: string | null;
+  /**
+     * Estudante que participa do atendimento (US-11)
+     * @nullable
+     */
+  estudante: string | null;
+  /**
+     * Preceptor responsável pelo estudante (US-11)
+     * @nullable
+     */
+  preceptor: ReferenciaCadastroDto | null;
   /** Trocas de estado em ordem cronológica */
   historico: HistoricoStatusDto[];
   /** Data de criação */

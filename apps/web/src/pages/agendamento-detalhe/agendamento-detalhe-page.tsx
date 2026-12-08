@@ -47,10 +47,12 @@ function DadosDoAgendamento({
   agendamento,
   nomeProfissional,
   nomeServico,
+  nomeDoPreceptor,
 }: {
   agendamento: AgendamentoDto;
   nomeProfissional: string;
   nomeServico: string;
+  nomeDoPreceptor?: string;
 }) {
   return (
     <section aria-labelledby="t05-dados" className="t05-cartao">
@@ -76,6 +78,12 @@ function DadosDoAgendamento({
           </Campo>
         )}
         {agendamento.motivo && <Campo rotulo="Motivo">{agendamento.motivo}</Campo>}
+        {agendamento.estudante && (
+          <Campo rotulo="Estudante">
+            {agendamento.estudante}
+            {agendamento.preceptor && ` · preceptor: ${nomeDoPreceptor ?? 'profissional do Cadastro'}`}
+          </Campo>
+        )}
         {agendamento.chegadaEm && <Campo rotulo="Chegada">{formatarDataHora(agendamento.chegadaEm)}</Campo>}
         {agendamento.inicioAtendimentoEm && (
           <Campo rotulo="Início do atendimento">{formatarDataHora(agendamento.inicioAtendimentoEm)}</Campo>
@@ -237,6 +245,9 @@ export function AgendamentoDetalhePage({ acoes = ACOES_DO_DETALHE }: { acoes?: A
     profissionaisQuery.data?.find((p) => p.id === agendamento.profissional.id)?.nome ?? 'Profissional não identificado';
   const nomeServico =
     servicosQuery.data?.find((s) => s.id === agendamento.servico.id)?.nome ?? 'Serviço não identificado';
+  const nomeDoPreceptor = agendamento.preceptor
+    ? profissionaisQuery.data?.find((p) => p.id === agendamento.preceptor?.id)?.nome
+    : undefined;
 
   return (
     <div className="t05">
@@ -274,7 +285,12 @@ export function AgendamentoDetalhePage({ acoes = ACOES_DO_DETALHE }: { acoes?: A
       />
 
       <div className="t05-colunas">
-        <DadosDoAgendamento agendamento={agendamento} nomeProfissional={nomeProfissional} nomeServico={nomeServico} />
+        <DadosDoAgendamento
+          agendamento={agendamento}
+          nomeProfissional={nomeProfissional}
+          nomeServico={nomeServico}
+          nomeDoPreceptor={nomeDoPreceptor}
+        />
         <HistoricoDoAgendamento agendamento={agendamento} />
       </div>
     </div>

@@ -136,6 +136,9 @@ model Agendamento {
   motivoCancelamento    String?            @map("motivo_cancelamento")
   canceladoPorId        String?            @map("cancelado_por_id") @db.Uuid
   agendamentoOrigemId   String?            @map("agendamento_origem_id") @db.Uuid
+  /// Estudante que participa do atendimento e o preceptor que o supervisiona (US-11, RN10).
+  estudante             String?            @map("estudante")
+  preceptorId           String?            @map("preceptor_id") @db.Uuid
   /// Sala virtual do Telessaúde (US-10). Preenchida só quando a modalidade é REMOTO.
   salaVirtualId         String?            @map("sala_virtual_id")
   linkSalaVirtual       String?            @map("link_sala_virtual")

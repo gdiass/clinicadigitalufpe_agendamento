@@ -162,3 +162,18 @@
   font-size: 14px;
   font-weight: 700;
 }
+
+/* US-11: estudante vinculado e janela de vínculo. */
+.t08-estudante {
+  margin: 4px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-text, #0a7c90);
+}
+
+.t08-preceptor {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}

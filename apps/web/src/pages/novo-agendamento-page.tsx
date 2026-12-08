@@ -27,6 +27,7 @@ import {
 import { usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
 import { LinkSalaVirtual } from './agendamento-detalhe/sala-virtual';
 import { useAgora } from './agendamento-detalhe/use-agora';
+import { enviarVinculo, MENSAGEM_SEM_PRECEPTOR } from './meus-atendimentos/vincular-estudante';
 import './novo-agendamento-page.css';
 
 const TIPOS_DE_ATENDIMENTO: TipoAtendimento[] = ['CONSULTA', 'AVALIACAO', 'PROCEDIMENTO', 'RETORNO'];
@@ -97,6 +98,9 @@ export function NovoAgendamentoPage() {
   });
   const [tipoAtendimento, setTipoAtendimento] = useState<TipoAtendimento>('CONSULTA');
   const [motivo, setMotivo] = useState('');
+  // US-11 (T04): estudante opcional, sempre com preceptor; por padrão o profissional do horário.
+  const [estudante, setEstudante] = useState('');
+  const [preceptorEscolhido, setPreceptorEscolhido] = useState<string | null>(null);
   const [slotEscolhido, setSlotEscolhido] = useState<string | null>(null);
   const [inicioDaUrl, setInicioDaUrl] = useState(searchParams.get('hora'));
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -167,6 +171,10 @@ export function NovoAgendamentoPage() {
     ({ horario, ocupado }) => !ocupado && !jaPassou(horario) && horario.modalidade === 'REMOTO',
   );
 
+  const preceptorId = preceptorEscolhido ?? profissionalId;
+  const nomeDoEstudante = estudante.trim();
+  const estudanteSemPreceptor = Boolean(nomeDoEstudante) && !preceptorId;
+
   const criarMutacao = useMutation({
     mutationFn: async (): Promise<AgendamentoDto> => {
       const resposta = await criarAgendamentoControllerCriar({
@@ -176,18 +184,34 @@ export function NovoAgendamentoPage() {
         modalidade,
         motivo: motivo.trim() || undefined,
       });
-      if (resposta.status === 201) return resposta.data;
-      throw resposta.data;
+      if (resposta.status !== 201) throw resposta.data;
+      if (!nomeDoEstudante) return resposta.data;
+      // O vínculo é uma segunda chamada: se falhar, o agendamento já existe e a tela avisa.
+      try {
+        return await enviarVinculo(resposta.data.id, { estudante: nomeDoEstudante, preceptorId });
+      } catch (erro) {
+        throw { ...(erro as object), agendamentoCriado: resposta.data };
+      }
     },
     onSuccess: (agendamento) => {
       setFeedback({ tipo: 'sucesso', agendamento });
       setSlotEscolhido(null);
       setInicioDaUrl(null);
       setMotivo('');
+      setEstudante('');
+      setPreceptorEscolhido(null);
       void queryClient.invalidateQueries({ queryKey: ['agenda'] });
     },
     onError: (erro) => {
-      const problema = erro as Partial<ConflitoAoAgendarProblemDto> | undefined;
+      const problema = erro as (Partial<ConflitoAoAgendarProblemDto> & { agendamentoCriado?: AgendamentoDto }) | undefined;
+      if (problema?.agendamentoCriado) {
+        setFeedback({
+          tipo: 'erro',
+          mensagem: `Agendamento criado, mas o estudante não foi vinculado: ${mensagemDoErro(erro)} Vincule pela tela Meus atendimentos.`,
+        });
+        void queryClient.invalidateQueries({ queryKey: ['agenda'] });
+        return;
+      }
       setFeedback({
         tipo: 'erro',
         mensagem: mensagemDoErro(erro, 'Não foi possível criar o agendamento. Tente novamente.'),
@@ -202,7 +226,9 @@ export function NovoAgendamentoPage() {
     setInicioDaUrl(null);
   }
 
-  const podeConfirmar = Boolean(pacienteId && selecionado && !modalidadeIncompativel && !criarMutacao.isPending);
+  const podeConfirmar = Boolean(
+    pacienteId && selecionado && !modalidadeIncompativel && !estudanteSemPreceptor && !criarMutacao.isPending,
+  );
   const nomeDoServico = (id: string) => servicosQuery.data?.find((s) => s.id === id)?.nome ?? 'Serviço';
 
   return (
@@ -410,6 +436,43 @@ export function NovoAgendamentoPage() {
               onChange={(event) => setMotivo(event.target.value)}
             />
           </label>
+
+          <label className="novo-agendamento-field">
+            <span>Estudante (opcional)</span>
+            <input
+              aria-label="Estudante"
+              value={estudante}
+              maxLength={120}
+              placeholder="Quem participa do atendimento sob supervisão"
+              onChange={(event) => setEstudante(event.target.value)}
+            />
+          </label>
+
+          {nomeDoEstudante && (
+            <label className="novo-agendamento-field">
+              <span>Preceptor responsável</span>
+              <span className="novo-agendamento-select">
+                <select
+                  aria-label="Preceptor responsável"
+                  value={preceptorId}
+                  onChange={(event) => setPreceptorEscolhido(event.target.value)}
+                >
+                  <option value="">Sem preceptor</option>
+                  {profissionais.map((profissional) => (
+                    <option key={profissional.id} value={profissional.id}>
+                      {profissional.nome}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </span>
+              {estudanteSemPreceptor && (
+                <small role="alert" className="novo-agendamento-alerta">
+                  {MENSAGEM_SEM_PRECEPTOR}
+                </small>
+              )}
+            </label>
+          )}
 
           {modalidadeIncompativel && (
             <p role="alert" className="novo-agendamento-alerta">

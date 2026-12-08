@@ -7,12 +7,15 @@ import { RegistrarChegadaController } from './registrar-chegada/registrar-chegad
 import { RegistrarChegadaService } from './registrar-chegada/registrar-chegada.service';
 import { RegistrarFaltaController } from './registrar-falta/registrar-falta.controller';
 import { RegistrarFaltaService } from './registrar-falta/registrar-falta.service';
+import { VinculoController } from './vinculo/vinculo.controller';
+import { VinculoService } from './vinculo/vinculo.service';
 
 export const ACOES_CONTROLLERS: Type<unknown>[] = [
   RegistrarChegadaController,
   AtendimentoController,
   RegistrarFaltaController,
   CancelarAgendamentoController,
+  VinculoController,
 ];
 
 export const ACOES_PROVIDERS: Provider[] = [
@@ -20,4 +23,5 @@ export const ACOES_PROVIDERS: Provider[] = [
   AtendimentoService,
   RegistrarFaltaService,
   CancelarAgendamentoService,
+  VinculoService,
 ];

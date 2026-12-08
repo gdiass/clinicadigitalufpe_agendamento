@@ -131,6 +131,8 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
         chegadaEm: null,
         canceladoEm: null,
         agendamentoOrigemId: null,
+        estudante: null,
+        preceptor: null,
       });
       expect(resposta.body.historico).toEqual([
         {

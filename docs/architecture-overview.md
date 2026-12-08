@@ -217,6 +217,7 @@ O **atendimento remoto** (US-10, DS-48/DS-49) usa a mesma rota. A modalidade é 
 | `POST` | `/api/v1/agendamentos` | Shell (`ShellAuthGuard`) | `USER` | Agenda o paciente em um slot livre: nasce `AGENDADO`, com bloqueio de conflito do profissional e do paciente (US-03, DS-21); no remoto confere a modalidade e cria a sala virtual do Telessaúde (US-10, DS-49) |
 | `GET` | `/api/v1/agendamentos/:id` | Shell (`ShellAuthGuard`) | `USER` | Detalhe do agendamento: estado, horários, slot, participantes e histórico de status (DS-74) |
 | `GET` | `/api/v1/agenda` | Shell (`ShellAuthGuard`) | `USER` | Agenda do dia: horários livres e agendamentos com estado, por data, profissional e serviço (US-12, DS-13) |
+| `PUT` | `/api/v1/agendamentos/:id/vinculo` | Shell (`ShellAuthGuard`) | `USER` | Vincula o estudante e o preceptor (do Cadastro) ao atendimento, sem trocar o estado; estudante exige preceptor; sem estudante, remove (US-11, DS-57) |
 | `POST` | `/api/v1/agendamentos/:id/chegada` | Shell (`ShellAuthGuard`) | `USER` | Registra a chegada (`CHEGOU`), só no dia do agendamento em Recife (US-05, DS-25) |
 | `POST` | `/api/v1/agendamentos/:id/atendimento/inicio` | Shell (`ShellAuthGuard`) | `USER` | Inicia o atendimento (`CHEGOU` → `EM_ATENDIMENTO`) (US-06, DS-29) |
 | `POST` | `/api/v1/agendamentos/:id/atendimento/fim` | Shell (`ShellAuthGuard`) | `USER` | Encerra o atendimento (`EM_ATENDIMENTO` → `REALIZADO`) (US-06, DS-29) |
@@ -264,7 +265,7 @@ Rotas das ações (implementadas ou sugeridas para as tasks abertas):
 | DS-29 | `atendimento/` | `POST /api/v1/agendamentos/:id/atendimento/inicio` e `.../atendimento/fim` | `EM_ATENDIMENTO`, `REALIZADO` |
 | DS-33 | `registrar-falta/` | `POST /api/v1/agendamentos/:id/falta` | `FALTOU` |
 | DS-37 | `cancelar/` | `POST /api/v1/agendamentos/:id/cancelamento` | `CANCELADO` |
-| DS-57 | `vinculo/` | `PUT /api/v1/agendamentos/:id/vinculo` | sem troca de estado (não usa `transicionar`) |
+| DS-57 | `vinculo/` | `PUT /api/v1/agendamentos/:id/vinculo` | sem troca de estado (não usa `transicionar`); só de `AGENDADO` a `EM_ATENDIMENTO` |
 
 ---
 

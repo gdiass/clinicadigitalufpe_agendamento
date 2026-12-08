@@ -242,6 +242,7 @@ export function AgendaPage() {
           paciente: { id: 'demo-paciente-maya' },
           tipoAtendimento: 'CONSULTA' as const,
           linkSalaVirtual: null,
+          estudante: null,
         },
       },
       {
@@ -268,6 +269,7 @@ export function AgendaPage() {
           paciente: { id: 'demo-paciente-ana' },
           tipoAtendimento: 'CONSULTA' as const,
           linkSalaVirtual: null,
+          estudante: null,
         },
       },
       {

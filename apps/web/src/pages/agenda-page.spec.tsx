@@ -382,6 +382,7 @@ describe('AgendaPage', () => {
               paciente: { id: '00000000-0000-4000-a000-000000000021' },
               tipoAtendimento: 'CONSULTA',
               linkSalaVirtual: null,
+              estudante: null,
             },
           },
         ],
@@ -431,6 +432,7 @@ describe('AgendaPage', () => {
               paciente: { id: '00000000-0000-4000-a000-000000000021' },
               tipoAtendimento: 'CONSULTA',
               linkSalaVirtual: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-9',
+              estudante: null,
             },
           },
           {
@@ -445,6 +447,7 @@ describe('AgendaPage', () => {
               paciente: { id: '00000000-0000-4000-a000-000000000022' },
               tipoAtendimento: 'CONSULTA',
               linkSalaVirtual: null,
+              estudante: null,
             },
           },
         ],

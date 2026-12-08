@@ -971,6 +971,88 @@
         ]
       }
     },
+    "/api/v1/agendamentos/{id}/vinculo": {
+      "put": {
+        "description": "Registra o estudante que participa do atendimento e o preceptor responsável, sem trocar o estado. Estudante exige preceptor (\"É necessário um preceptor responsável\"). Sem estudante, o vínculo é removido. Só antes ou no início do atendimento (AGENDADO, CONFIRMADO, CHEGOU, EM_ATENDIMENTO).",
+        "operationId": "VinculoController_vincular",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VincularEstudanteDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Vínculo registrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendamentoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sem preceptor, preceptor fora do Cadastro ou campos inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agendamento não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "VINCULO_NAO_PERMITIDO: atendimento já encerrado, cancelado, remarcado ou com falta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Vincular estudante e preceptor ao atendimento (US-11)",
+        "tags": [
+          "agendamentos"
+        ]
+      }
+    },
     "/api/v1/cadastro/pacientes": {
       "get": {
         "description": "Lista os pacientes do Cadastro, para a recepção escolher no Novo agendamento (T03). Com `busca`, filtra pela parte do nome (nome de exibição ou nome civil).",
@@ -2112,6 +2194,21 @@
             "description": "Agendamento original, quando este veio de uma remarcação",
             "nullable": true
           },
+          "estudante": {
+            "type": "string",
+            "description": "Estudante que participa do atendimento (US-11)",
+            "nullable": true
+          },
+          "preceptor": {
+            "description": "Preceptor responsável pelo estudante (US-11)",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReferenciaCadastroDto"
+              }
+            ]
+          },
           "historico": {
             "description": "Trocas de estado em ordem cronológica",
             "type": "array",
@@ -2150,6 +2247,8 @@
           "motivoCancelamento",
           "canceladoPorId",
           "agendamentoOrigemId",
+          "estudante",
+          "preceptor",
           "historico",
           "createdAt",
           "updatedAt"
@@ -2407,6 +2506,24 @@
           "solicitante"
         ]
       },
+      "VincularEstudanteDto": {
+        "type": "object",
+        "properties": {
+          "estudante": {
+            "type": "string",
+            "description": "Nome do estudante que participa do atendimento; null ou vazio remove o vínculo",
+            "example": "João Aluno Teste",
+            "maxLength": 120,
+            "nullable": true
+          },
+          "preceptorId": {
+            "type": "string",
+            "description": "Profissional preceptor responsável pelo estudante (id do Cadastro); obrigatório com estudante",
+            "example": "00000000-0000-4000-a000-000000000010",
+            "nullable": true
+          }
+        }
+      },
       "PacienteDto": {
         "type": "object",
         "properties": {
@@ -2573,6 +2690,11 @@
               }
             ]
           },
+          "estudante": {
+            "type": "string",
+            "description": "Estudante vinculado ao atendimento (US-11)",
+            "nullable": true
+          },
           "linkSalaVirtual": {
             "type": "string",
             "description": "Link da sala virtual do Telessaúde (US-10); só no REMOTO, null no PRESENCIAL",
@@ -2584,6 +2706,7 @@
           "status",
           "paciente",
           "tipoAtendimento",
+          "estudante",
           "linkSalaVirtual"
         ]
       },
