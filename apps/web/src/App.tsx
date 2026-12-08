@@ -11,6 +11,7 @@ import { PacientesPage } from './pages/pacientes-page';
 import { EmailsPage } from './pages/emails-page';
 import { AgendamentoDetalhePage } from './pages/agendamento-detalhe/agendamento-detalhe-page';
 import { MeusAtendimentosPage } from './pages/meus-atendimentos/meus-atendimentos-page';
+import { DisponibilidadePage } from './pages/disponibilidade/disponibilidade-page';
 import { MfeRouteSyncer } from './MfeRouteSyncer';
 import { criarQueryClient } from './lib/query-client';
 
@@ -101,6 +102,19 @@ export function App() {
                     ) : (
                       <ProtectedRoute requiredPerfil={['RECEPCAO', 'PROFISSIONAL']}>
                         <AgendamentoDetalhePage />
+                      </ProtectedRoute>
+                    )
+                  }
+                />
+                {/* T09 — disponibilidade (US-01): o profissional cadastra a própria; a recepção, de qualquer profissional. */}
+                <Route
+                  path="/schedules/availability"
+                  element={
+                    window.location.port === '5174' ? (
+                      <DisponibilidadePage />
+                    ) : (
+                      <ProtectedRoute requiredPerfil={['RECEPCAO', 'PROFISSIONAL']}>
+                        <DisponibilidadePage />
                       </ProtectedRoute>
                     )
                   }

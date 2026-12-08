@@ -23,6 +23,8 @@ export interface AgendamentoDaAgendaDto {
      * @nullable
      */
   estudante: string | null;
+  /** Encaixe fora dos slots livres (US-13); aparece identificado na agenda */
+  encaixe: boolean;
   /**
      * Link da sala virtual do Telessaúde (US-10); só no REMOTO, null no PRESENCIAL
      * @nullable

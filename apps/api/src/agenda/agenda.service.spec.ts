@@ -65,6 +65,7 @@ function agendamento(extra: Partial<AgendamentoDaAgenda> & Pick<AgendamentoDaAge
     tipoAtendimento: TipoAtendimento.CONSULTA,
     linkSalaVirtual: null,
     estudante: null,
+    encaixe: false,
     ...extra,
   };
 }
@@ -129,6 +130,7 @@ describe('montarHorarios', () => {
           paciente: { id: CARLOS },
           tipoAtendimento: TipoAtendimento.AVALIACAO,
           estudante: null,
+          encaixe: false,
           linkSalaVirtual: null,
         },
       },

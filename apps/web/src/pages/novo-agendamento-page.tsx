@@ -4,9 +4,11 @@ import { ChevronDown, X } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   agendaControllerObter,
+  agendamentosControllerObter,
   cadastroControllerListarProfissionais,
   cadastroControllerListarServicos,
   criarAgendamentoControllerCriar,
+  remarcarAgendamentoControllerRemarcar,
 } from '@/lib/api-client';
 import type {
   AgendamentoDto,
@@ -22,8 +24,10 @@ import {
   mensagemDoErro,
   nomePaciente,
   textoModalidade,
+  textoStatus,
   textoTipoAtendimento,
 } from './agendamento-detalhe/formatacao';
+import { STATUS_QUE_ACEITAM_REMARCACAO } from './agendamento-detalhe/acoes/remarcar';
 import { usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
 import { LinkSalaVirtual } from './agendamento-detalhe/sala-virtual';
 import { useAgora } from './agendamento-detalhe/use-agora';
@@ -39,8 +43,16 @@ export const MENSAGEM_MODALIDADE_INDISPONIVEL: Record<Modalidade, string> = {
   PRESENCIAL: 'Este horário não oferece atendimento presencial.',
 };
 
+/** Motivos de remarcação oferecidos na T03 (US-09); "Outro" pede a descrição. */
+export const MOTIVOS_DE_REMARCACAO = [
+  'Solicitação do paciente',
+  'Indisponibilidade do profissional',
+  'Ajuste da agenda da clínica',
+  'Outro',
+] as const;
+
 type Feedback =
-  | { tipo: 'sucesso'; agendamento: AgendamentoDto }
+  | { tipo: 'sucesso'; agendamento: AgendamentoDto; remarcacao?: boolean }
   | { tipo: 'erro'; mensagem: string; sugestoes?: ConflitoAoAgendarProblemDto['proximosHorariosLivres'] }
   | null;
 
@@ -105,6 +117,26 @@ export function NovoAgendamentoPage() {
   const [inicioDaUrl, setInicioDaUrl] = useState(searchParams.get('hora'));
   const [feedback, setFeedback] = useState<Feedback>(null);
 
+  // Remarcação (US-09): a T05 abre a T03 com ?remarcar=<id do agendamento original>.
+  const remarcarId = searchParams.get('remarcar');
+  const emRemarcacao = Boolean(remarcarId);
+  const [motivoRemarcacao, setMotivoRemarcacao] = useState('');
+  const [descricaoRemarcacao, setDescricaoRemarcacao] = useState('');
+  const originalQuery = useQuery({
+    queryKey: ['agendamento', remarcarId],
+    queryFn: async () => {
+      const resposta = await agendamentosControllerObter(remarcarId!);
+      if (resposta.status === 200) return resposta.data;
+      throw resposta.data;
+    },
+    enabled: emRemarcacao,
+  });
+  const original = originalQuery.data;
+  const remarcacaoConcluida = feedback?.tipo === 'sucesso' && feedback.remarcacao === true;
+  const originalNaoRemarcavel =
+    original !== undefined && !remarcacaoConcluida && !STATUS_QUE_ACEITAM_REMARCACAO.includes(original.status);
+  const motivoDaRemarcacao = motivoRemarcacao === 'Outro' ? descricaoRemarcacao.trim() : motivoRemarcacao;
+
   const profissionaisQuery = useQuery({
     queryKey: ['cadastro', 'profissionais'],
     queryFn: async () => {
@@ -127,7 +159,9 @@ export function NovoAgendamentoPage() {
   const pacientesQuery = usePacientesDoCadastro();
   const pacientes = pacientesQuery.data ?? [];
   // Sem paciente escolhido, nada é selecionado por conta própria: agendar para o paciente errado é pior que pedir a escolha.
-  const pacienteId = pacientes.some((p) => p.id === pacienteEscolhido) ? pacienteEscolhido : '';
+  // Na remarcação o paciente é sempre o do agendamento original.
+  const pacienteDesejado = original?.paciente.id ?? pacienteEscolhido;
+  const pacienteId = pacientes.some((p) => p.id === pacienteDesejado) ? pacienteDesejado : '';
   const pacienteDaUrlDesconhecido =
     pacientesQuery.isSuccess && pacienteEscolhido !== '' && pacienteId === '';
   const nomesRepetidos = new Set(
@@ -221,36 +255,101 @@ export function NovoAgendamentoPage() {
     },
   });
 
+  const remarcarMutacao = useMutation({
+    mutationFn: async (): Promise<AgendamentoDto> => {
+      const resposta = await remarcarAgendamentoControllerRemarcar(remarcarId!, {
+        slotId: selecionado!.horario.slotId,
+        motivo: motivoDaRemarcacao,
+        modalidade,
+      });
+      if (resposta.status === 201) return resposta.data;
+      throw resposta.data;
+    },
+    onSuccess: (agendamento) => {
+      setFeedback({ tipo: 'sucesso', agendamento, remarcacao: true });
+      setSlotEscolhido(null);
+      setInicioDaUrl(null);
+      void queryClient.invalidateQueries({ queryKey: ['agenda'] });
+      void queryClient.invalidateQueries({ queryKey: ['agendamento', remarcarId] });
+    },
+    onError: (erro) => {
+      const problema = erro as Partial<ConflitoAoAgendarProblemDto> | undefined;
+      setFeedback({
+        tipo: 'erro',
+        mensagem: mensagemDoErro(erro, 'Não foi possível remarcar. Tente novamente.'),
+        sugestoes: problema?.proximosHorariosLivres,
+      });
+      void queryClient.invalidateQueries({ queryKey: ['agenda'] });
+      void queryClient.invalidateQueries({ queryKey: ['agendamento', remarcarId] });
+    },
+  });
+
   function trocarHorarioDoFiltro() {
     setSlotEscolhido(null);
     setInicioDaUrl(null);
   }
 
-  const podeConfirmar = Boolean(
-    pacienteId && selecionado && !modalidadeIncompativel && !estudanteSemPreceptor && !criarMutacao.isPending,
-  );
+  const enviando = criarMutacao.isPending || remarcarMutacao.isPending;
+  const podeConfirmar = emRemarcacao
+    ? Boolean(
+        original &&
+          !originalNaoRemarcavel &&
+          !remarcacaoConcluida &&
+          selecionado &&
+          motivoDaRemarcacao &&
+          !modalidadeIncompativel &&
+          !enviando,
+      )
+    : Boolean(pacienteId && selecionado && !modalidadeIncompativel && !estudanteSemPreceptor && !enviando);
   const nomeDoServico = (id: string) => servicosQuery.data?.find((s) => s.id === id)?.nome ?? 'Serviço';
 
   return (
     <div className="novo-agendamento-page">
       <header className="novo-agendamento-header">
         <div>
-          <p className="novo-agendamento-eyebrow">Novo atendimento</p>
-          <h1>Novo agendamento</h1>
-          <p>A consulta será criada como “Aguardando confirmação”.</p>
+          <p className="novo-agendamento-eyebrow">{emRemarcacao ? 'Remarcação' : 'Novo atendimento'}</p>
+          <h1>{emRemarcacao ? 'Remarcar agendamento' : 'Novo agendamento'}</h1>
+          <p>
+            {emRemarcacao
+              ? 'Escolha o novo horário e o motivo. O agendamento atual fica como “Remarcado”, ligado ao novo.'
+              : 'A consulta será criada como “Aguardando confirmação”.'}
+          </p>
         </div>
       </header>
+
+      {emRemarcacao && original && (
+        <div className="novo-agendamento-remarcacao" aria-label="Agendamento que será remarcado">
+          <span>
+            Agendamento atual: <strong>{nomePaciente(original.paciente.id)}</strong> em{' '}
+            {formatarDataCurta(original.inicio)} às {formatarHora(original.inicio)} ({textoStatus(original.status)}).
+          </span>
+          <Link to={`/schedules/appointments/${original.id}`}>Ver agendamento atual</Link>
+        </div>
+      )}
+      {emRemarcacao && originalQuery.isError && (
+        <p role="alert" className="novo-agendamento-alerta">
+          Não foi possível carregar o agendamento a remarcar.
+        </p>
+      )}
+      {originalNaoRemarcavel && original && (
+        <p role="alert" className="novo-agendamento-alerta">
+          Este agendamento está como “{textoStatus(original.status)}” e não pode mais ser remarcado.
+        </p>
+      )}
 
       {feedback?.tipo === 'sucesso' && (
         <div role="status" className="novo-agendamento-feedback">
           <div className="novo-agendamento-feedback-conteudo">
             <span>
-              Agendamento criado para {nomePaciente(feedback.agendamento.paciente.id)} em{' '}
+              {feedback.remarcacao ? 'Agendamento remarcado' : 'Agendamento criado'} para{' '}
+              {nomePaciente(feedback.agendamento.paciente.id)} em{' '}
               {formatarDataCurta(feedback.agendamento.inicio)} às {formatarHora(feedback.agendamento.inicio)} (
               {textoModalidade(feedback.agendamento.modalidade)}).
             </span>
             <span className="novo-agendamento-feedback-acoes">
-              <Link to={`/schedules/appointments/${feedback.agendamento.id}`}>Ver agendamento</Link>
+              <Link to={`/schedules/appointments/${feedback.agendamento.id}`}>
+                {feedback.remarcacao ? 'Ver novo agendamento' : 'Ver agendamento'}
+              </Link>
               {feedback.agendamento.salaVirtual && <LinkSalaVirtual link={feedback.agendamento.salaVirtual.link} />}
             </span>
           </div>
@@ -300,7 +399,7 @@ export function NovoAgendamentoPage() {
               <select
                 aria-label="Paciente"
                 value={pacienteId}
-                disabled={pacientes.length === 0}
+                disabled={pacientes.length === 0 || emRemarcacao}
                 onChange={(event) => setPacienteEscolhido(event.target.value)}
               >
                 {pacientes.length === 0 ? (
@@ -408,6 +507,42 @@ export function NovoAgendamentoPage() {
             )}
           </fieldset>
 
+          {emRemarcacao ? (
+            <>
+              <label className="novo-agendamento-field">
+                <span>Motivo da remarcação</span>
+                <span className="novo-agendamento-select">
+                  <select
+                    aria-label="Motivo da remarcação"
+                    value={motivoRemarcacao}
+                    onChange={(event) => setMotivoRemarcacao(event.target.value)}
+                  >
+                    <option value="" disabled>
+                      Selecione o motivo
+                    </option>
+                    {MOTIVOS_DE_REMARCACAO.map((opcao) => (
+                      <option key={opcao} value={opcao}>
+                        {opcao}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown aria-hidden="true" />
+                </span>
+              </label>
+              {motivoRemarcacao === 'Outro' && (
+                <label className="novo-agendamento-field">
+                  <span>Descreva o motivo</span>
+                  <input
+                    aria-label="Descreva o motivo"
+                    value={descricaoRemarcacao}
+                    maxLength={500}
+                    onChange={(event) => setDescricaoRemarcacao(event.target.value)}
+                  />
+                </label>
+              )}
+            </>
+          ) : (
+          <>
           <label className="novo-agendamento-field">
             <span>Tipo de atendimento</span>
             <span className="novo-agendamento-select">
@@ -436,7 +571,11 @@ export function NovoAgendamentoPage() {
               onChange={(event) => setMotivo(event.target.value)}
             />
           </label>
+          </>
+          )}
 
+          {!emRemarcacao && (
+          <>
           <label className="novo-agendamento-field">
             <span>Estudante (opcional)</span>
             <input
@@ -473,6 +612,8 @@ export function NovoAgendamentoPage() {
               )}
             </label>
           )}
+          </>
+          )}
 
           {modalidadeIncompativel && (
             <p role="alert" className="novo-agendamento-alerta">
@@ -486,10 +627,17 @@ export function NovoAgendamentoPage() {
             disabled={!podeConfirmar}
             onClick={() => {
               setFeedback(null);
-              criarMutacao.mutate();
+              if (emRemarcacao) remarcarMutacao.mutate();
+              else criarMutacao.mutate();
             }}
           >
-            {criarMutacao.isPending ? 'Agendando...' : 'Confirmar agendamento'}
+            {emRemarcacao
+              ? remarcarMutacao.isPending
+                ? 'Remarcando...'
+                : 'Confirmar remarcação'
+              : criarMutacao.isPending
+                ? 'Agendando...'
+                : 'Confirmar agendamento'}
           </button>
         </section>
 
@@ -517,6 +665,7 @@ export function NovoAgendamentoPage() {
             <div className="novo-agendamento-slots">
               {slots.map(({ horario, ocupado }) => {
                 const hora = formatarHora(horario.inicio);
+                const atual = emRemarcacao && horario.agendamento?.id === remarcarId;
                 const ativo = horario.slotId === selecionado?.horario.slotId;
                 const passou = !ocupado && jaPassou(horario);
                 const outraModalidade = horario.modalidade !== modalidade;
@@ -530,7 +679,7 @@ export function NovoAgendamentoPage() {
                     type="button"
                     disabled={ocupado || passou}
                     aria-pressed={ativo}
-                    aria-label={`${hora} ${textoModalidade(horario.modalidade)} ${ocupado ? 'ocupado' : passou ? 'encerrado' : 'livre'}`}
+                    aria-label={`${hora} ${textoModalidade(horario.modalidade)} ${atual ? 'horário atual' : ocupado ? 'ocupado' : passou ? 'encerrado' : 'livre'}`}
                     className={classes.join(' ')}
                     title={`${nomeDoServico(horario.servico.id)} · ${textoModalidade(horario.modalidade)}`}
                     onClick={() => {
@@ -539,7 +688,9 @@ export function NovoAgendamentoPage() {
                     }}
                   >
                     <strong>{hora}</strong>
-                    <span>{ocupado ? '× Ocupado' : passou ? '— Já passou' : ativo ? '✓ Selecionado' : '✓ Livre'}</span>
+                    <span>
+                      {atual ? '• Horário atual' : ocupado ? '× Ocupado' : passou ? '— Já passou' : ativo ? '✓ Selecionado' : '✓ Livre'}
+                    </span>
                     <span className="novo-agendamento-slot-modalidade">{textoModalidade(horario.modalidade)}</span>
                   </button>
                 );

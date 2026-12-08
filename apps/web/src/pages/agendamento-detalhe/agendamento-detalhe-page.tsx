@@ -20,6 +20,7 @@ import {
   formatarHora,
   mensagemDoErro,
   nomePaciente,
+  textoCanalConfirmacao,
   textoModalidade,
   textoStatus,
   textoTipoAtendimento,
@@ -68,6 +69,9 @@ function DadosDoAgendamento({
         <Campo rotulo="Serviço">{nomeServico}</Campo>
         <Campo rotulo="Tipo">{textoTipoAtendimento(agendamento.tipoAtendimento)}</Campo>
         <Campo rotulo="Modalidade">{textoModalidade(agendamento.modalidade)}</Campo>
+        {agendamento.encaixe && (
+          <Campo rotulo="Encaixe">Autorizado por {agendamento.encaixeAutorizadoPor ?? 'não informado'}</Campo>
+        )}
         {agendamento.salaVirtual && (
           <Campo rotulo="Sala virtual (Telessaúde)">
             {salaVirtualAberta(agendamento.status) ? (
@@ -84,6 +88,12 @@ function DadosDoAgendamento({
             {agendamento.preceptor && ` · preceptor: ${nomeDoPreceptor ?? 'profissional do Cadastro'}`}
           </Campo>
         )}
+        {agendamento.confirmadoEm && (
+          <Campo rotulo="Confirmação">
+            {formatarDataHora(agendamento.confirmadoEm)}
+            {agendamento.canalConfirmacao && ` · ${textoCanalConfirmacao(agendamento.canalConfirmacao)}`}
+          </Campo>
+        )}
         {agendamento.chegadaEm && <Campo rotulo="Chegada">{formatarDataHora(agendamento.chegadaEm)}</Campo>}
         {agendamento.inicioAtendimentoEm && (
           <Campo rotulo="Início do atendimento">{formatarDataHora(agendamento.inicioAtendimentoEm)}</Campo>
@@ -94,6 +104,13 @@ function DadosDoAgendamento({
         {agendamento.canceladoEm && <Campo rotulo="Cancelado em">{formatarDataHora(agendamento.canceladoEm)}</Campo>}
         {agendamento.motivoCancelamento && (
           <Campo rotulo="Motivo do cancelamento">{agendamento.motivoCancelamento}</Campo>
+        )}
+        {agendamento.remarcadoParaId && (
+          <Campo rotulo="Remarcado para">
+            <Link to={`/schedules/appointments/${agendamento.remarcadoParaId}`} className="t05-link">
+              novo agendamento
+            </Link>
+          </Campo>
         )}
         {agendamento.agendamentoOrigemId && (
           <Campo rotulo="Remarcado a partir de">

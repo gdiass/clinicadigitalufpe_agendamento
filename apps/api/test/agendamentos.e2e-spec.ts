@@ -17,11 +17,15 @@ const ROTA = '/api/v1/agendamentos';
 
 const CAMPOS_DO_DETALHE = [
   'agendamentoOrigemId',
+  'canalConfirmacao',
   'canceladoEm',
   'canceladoPorId',
   'chegadaEm',
   'clinica',
+  'confirmadoEm',
   'createdAt',
+  'encaixe',
+  'encaixeAutorizadoPor',
   'estudante',
   'fim',
   'fimAtendimentoEm',
@@ -36,6 +40,7 @@ const CAMPOS_DO_DETALHE = [
   'paciente',
   'preceptor',
   'profissional',
+  'remarcadoParaId',
   'salaVirtual',
   'servico',
   'slot',
@@ -224,6 +229,8 @@ describe('Agendamentos (e2e) — GET /agendamentos/:id', () => {
       clinica: { id: CLINICA_ID },
       servico: { id: SERVICO_ID },
       slot: { id: slots[0], inicio: '2031-11-03T11:00:00.000Z', fim: '2031-11-03T11:30:00.000Z' },
+      confirmadoEm: null,
+      canalConfirmacao: null,
       chegadaEm: null,
       canceladoEm: null,
     });

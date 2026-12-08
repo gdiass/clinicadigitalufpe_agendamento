@@ -53,6 +53,8 @@ function agendamentoCriado() {
     status: StatusAgendamento.AGENDADO,
     motivo: null,
     origemDemanda: null,
+    confirmadoEm: null,
+    canalConfirmacao: null,
     chegadaEm: null,
     inicioAtendimentoEm: null,
     fimAtendimentoEm: null,
@@ -62,6 +64,8 @@ function agendamentoCriado() {
     agendamentoOrigemId: null,
     estudante: null,
     preceptorId: null,
+    encaixe: false,
+    encaixeAutorizadoPor: null,
     salaVirtualId: null,
     linkSalaVirtual: null,
     createdAt: agora,
@@ -77,6 +81,7 @@ function agendamentoCriado() {
         observacao: null,
       },
     ],
+    remarcacoes: [],
   };
 }
 

@@ -23,6 +23,8 @@ function agendamentoConfirmado(extra: Partial<AgendamentoDetalhado> = {}): Agend
     status: StatusAgendamento.CONFIRMADO,
     motivo: 'Dor lombar',
     origemDemanda: null,
+    confirmadoEm: null,
+    canalConfirmacao: null,
     chegadaEm: null,
     inicioAtendimentoEm: null,
     fimAtendimentoEm: null,
@@ -32,6 +34,8 @@ function agendamentoConfirmado(extra: Partial<AgendamentoDetalhado> = {}): Agend
     agendamentoOrigemId: null,
     estudante: null,
     preceptorId: null,
+    encaixe: false,
+    encaixeAutorizadoPor: null,
     salaVirtualId: null,
     linkSalaVirtual: null,
     createdAt: new Date('2026-10-01T12:00:00.000Z'),
@@ -68,6 +72,7 @@ function agendamentoConfirmado(extra: Partial<AgendamentoDetalhado> = {}): Agend
         updatedAt: new Date('2026-10-02T12:00:00.000Z'),
       },
     ],
+    remarcacoes: [],
     ...extra,
   };
 }
@@ -92,6 +97,8 @@ describe('paraAgendamentoDto', () => {
       },
       motivo: 'Dor lombar',
       origemDemanda: null,
+      confirmadoEm: null,
+      canalConfirmacao: null,
       chegadaEm: null,
       inicioAtendimentoEm: null,
       fimAtendimentoEm: null,
@@ -101,6 +108,9 @@ describe('paraAgendamentoDto', () => {
       agendamentoOrigemId: null,
       estudante: null,
       preceptor: null,
+      encaixe: false,
+      encaixeAutorizadoPor: null,
+      remarcadoParaId: null,
       salaVirtual: null,
       historico: [
         {

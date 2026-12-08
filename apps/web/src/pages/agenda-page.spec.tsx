@@ -1,8 +1,15 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { agendaControllerObter, cancelarAgendamentoControllerCancelar } from '@/lib/api-client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  agendaControllerObter,
+  cadastroControllerListarPacientes,
+  cadastroControllerListarServicos,
+  cancelarAgendamentoControllerCancelar,
+  confirmarAgendamentoControllerConfirmar,
+  encaixeControllerCriar,
+} from '@/lib/api-client';
 import { emModoStandalone } from '@/lib/query-client';
 import { AgendaPage, duracaoDaConsulta } from './agenda-page';
 import type { HorarioDaAgendaDto } from '@/lib/api-client/models';
@@ -43,6 +50,7 @@ vi.mock('@/hooks/use-perfil', () => ({
 
 vi.mock('@/lib/api-client', () => ({
   cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
+  confirmarAgendamentoControllerConfirmar: vi.fn(),
   agendaControllerObter: vi.fn().mockResolvedValue({
     status: 200,
     data: {
@@ -89,6 +97,7 @@ vi.mock('@/lib/api-client', () => ({
     status: 200,
   }),
   cancelarAgendamentoControllerCancelar: vi.fn(),
+  encaixeControllerCriar: vi.fn(),
 }));
 
 describe('AgendaPage', () => {
@@ -97,6 +106,104 @@ describe('AgendaPage', () => {
     vi.mocked(emModoStandalone).mockReturnValue(false);
     perfilDoTeste.perfil = 'RECEPCAO';
     perfilDoTeste.profissionalId = undefined;
+  });
+
+  describe('US-12 — Visualizar agenda do dia (DS-15)', () => {
+    const FISIO = 'service-1';
+    const AVALIACAO = 'service-2';
+
+    function linha(hora: string, servico: string, agendamento: Record<string, unknown> | null) {
+      const inicio = new Date(`2026-10-06T${hora}:00.000-03:00`);
+      return {
+        inicio: inicio.toISOString(),
+        fim: new Date(inicio.getTime() + 30 * 60 * 1000).toISOString(),
+        profissional: { id: 'prof-1' },
+        servico: { id: servico },
+        clinica: { id: 'clinic-1' },
+        modalidade: 'PRESENCIAL',
+        slotId: `slot-${hora}`,
+        agendamento,
+      };
+    }
+
+    afterEach(() => {
+      vi.mocked(cadastroControllerListarServicos).mockResolvedValue({
+        status: 200,
+        data: [{ id: 'service-1', nome: 'Fisioterapia' }],
+      } as never);
+    });
+
+    it('Cenário: profissional com duas agendas no dia — todas juntas, ordenadas, com serviço e estado', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-10-06T07:00:00.000-03:00'));
+      vi.mocked(cadastroControllerListarServicos).mockResolvedValue({
+        status: 200,
+        data: [
+          { id: FISIO, nome: 'Fisioterapia' },
+          { id: AVALIACAO, nome: 'Avaliação Funcional' },
+        ],
+      } as never);
+      vi.mocked(agendaControllerObter).mockResolvedValueOnce(
+        respostaDaAgenda({
+          data: '2026-10-06',
+          temDisponibilidade: true,
+          horarios: [
+            linha('08:00', FISIO, {
+              id: 'ag-carlos',
+              status: 'CHEGOU',
+              paciente: { id: '00000000-0000-4000-a000-000000000020' },
+              tipoAtendimento: 'CONSULTA',
+              linkSalaVirtual: null,
+            }),
+            linha('08:30', FISIO, null),
+            linha('14:00', AVALIACAO, {
+              id: 'ag-luana',
+              status: 'AGENDADO',
+              paciente: { id: '00000000-0000-4000-a000-000000000021' },
+              tipoAtendimento: 'AVALIACAO',
+              linkSalaVirtual: null,
+            }),
+          ],
+        }),
+      );
+      renderizarAgenda();
+
+      const titulo = await screen.findByRole('heading', { level: 2, name: /Dra\. Camila Andrade Rocha/ });
+      expect(titulo).toHaveTextContent('Fisioterapia · Avaliação Funcional');
+
+      const carlos = screen.getByText('Carlos Souza Teste').closest('article')!;
+      expect(carlos).toHaveTextContent('Fisioterapia · Primeira consulta');
+      expect(within(carlos).getByText('Chegou')).toBeInTheDocument();
+
+      const luana = screen.getByText('Luana Teste Silva').closest('article')!;
+      expect(luana).toHaveTextContent('Avaliação Funcional · Avaliação');
+      expect(within(luana).getByText('Aguardando confirmação')).toBeInTheDocument();
+
+      // Ordem do dia: 08:00 (Fisioterapia), 08:30 livre (Fisioterapia), 14:00 (Avaliação Funcional).
+      const inicios = [...document.querySelectorAll('.agenda-time-column p:first-child')].map((p) => p.textContent);
+      expect(inicios).toEqual(['08:00', '08:30', '14:00']);
+      expect(screen.getByText('Disponível para agendamento').parentElement).toHaveTextContent('Fisioterapia');
+    });
+
+    it('com um só serviço, o serviço fica só no cabeçalho', async () => {
+      renderizarAgenda();
+      const carlos = (await screen.findByText('Carlos Souza Teste')).closest('article')!;
+      expect(carlos).toHaveTextContent('Primeira consulta');
+      expect(carlos).not.toHaveTextContent('Fisioterapia ·');
+    });
+
+    it('Cenário: falha — dia sem disponibilidade mostra mensagem clara', async () => {
+      vi.mocked(agendaControllerObter).mockResolvedValueOnce(
+        respostaDaAgenda({ data: '2026-10-11', temDisponibilidade: false, horarios: [] }),
+      );
+      renderizarAgenda();
+      expect(await screen.findByText('Nenhuma disponibilidade cadastrada para este dia')).toBeInTheDocument();
+    });
+  });
+
+  it('US-01: o atalho "Disponibilidade" leva para a T09', () => {
+    renderizarAgenda();
+    expect(screen.getByRole('link', { name: 'Disponibilidade' })).toHaveAttribute('href', '/schedules/availability');
   });
 
   it('o profissional só pede a própria agenda, desde a primeira busca', async () => {
@@ -206,76 +313,200 @@ describe('AgendaPage', () => {
     expect(screen.queryByRole('button', { name: 'Agendar neste horário' })).not.toBeInTheDocument();
   });
 
-  it('agendamento real não tem "Confirmar pelo paciente" enquanto a confirmação não grava na API (DS-40)', async () => {
+  it('US-04: "Confirmar presença" de agendamento real abre a janela e grava na API com o canal', async () => {
+    vi.mocked(confirmarAgendamentoControllerConfirmar).mockResolvedValue({
+      status: 200,
+      data: { id: 'appointment-1', status: 'CONFIRMADO' } as never,
+      headers: new Headers(),
+    });
     renderizarAgenda();
 
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar presença' }));
+    const janela = screen.getByRole('dialog', { name: 'Confirmar presença?' });
+    expect(within(janela).getByRole('combobox')).toHaveValue('TELEFONE');
+    fireEvent.click(within(janela).getByRole('button', { name: 'Confirmar presença' }));
+
+    expect(await screen.findByText('Presença confirmada.')).toBeInTheDocument();
+    expect(confirmarAgendamentoControllerConfirmar).toHaveBeenCalledWith('appointment-1', {
+      canal: 'TELEFONE',
+      observacao: undefined,
+    });
+    expect(screen.queryByRole('dialog', { name: 'Confirmar presença?' })).not.toBeInTheDocument();
+  });
+
+  it('US-04: erro da API (ex.: agendamento cancelado em outra tela) aparece na janela', async () => {
+    vi.mocked(confirmarAgendamentoControllerConfirmar).mockResolvedValue({
+      status: 409,
+      data: { detail: 'Agendamento cancelado não pode ser confirmado.' } as never,
+      headers: new Headers(),
+    });
+    renderizarAgenda();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar presença' }));
+    const janela = screen.getByRole('dialog', { name: 'Confirmar presença?' });
+    fireEvent.click(within(janela).getByRole('button', { name: 'Confirmar presença' }));
+
+    expect(await within(janela).findByRole('alert')).toHaveTextContent('Agendamento cancelado não pode ser confirmado.');
+  });
+
+  it('DS-42: "Só aguardando confirmação" esconde horários livres e mostra só os AGENDADO', async () => {
+    renderizarAgenda();
     expect(await screen.findByText('Carlos Souza Teste')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Confirmar pelo paciente' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    expect(screen.getByText('Horário encerrado')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Só aguardando confirmação' }));
+
+    expect(screen.getByText('Carlos Souza Teste')).toBeInTheDocument();
+    expect(screen.queryByText('Horário encerrado')).not.toBeInTheDocument();
   });
 
-  it('na demonstração, "Confirmar pelo paciente" muda o status só na tela', () => {
+  it('na demonstração, "Confirmar presença" muda o status só na tela', () => {
     vi.mocked(emModoStandalone).mockReturnValue(true);
+    vi.mocked(confirmarAgendamentoControllerConfirmar).mockClear();
     renderizarAgenda();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar pelo paciente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar presença' }));
     expect(screen.getAllByText('Confirmado').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('status')).toHaveTextContent('Agendamento confirmado pelo paciente.');
+    expect(screen.getByRole('status')).toHaveTextContent('Presença confirmada.');
+    expect(confirmarAgendamentoControllerConfirmar).not.toHaveBeenCalled();
   });
 
-  it('com dados reais, "Fazer encaixe" fica desabilitado até o encaixe gravar na API (DS-52)', () => {
-    renderizarAgenda();
+  describe('T10 — Encaixe (US-13)', () => {
+    async function abrirEncaixe() {
+      renderizarAgenda();
+      await screen.findByText('Carlos Souza Teste');
+      fireEvent.click(screen.getByRole('button', { name: 'Fazer encaixe' }));
+      return screen.getByRole('dialog', { name: 'Novo encaixe' });
+    }
 
-    const botao = screen.getByRole('button', { name: 'Fazer encaixe' });
-    expect(botao).toBeDisabled();
-    expect(botao).toHaveAttribute('title', 'O encaixe ainda não está disponível (DS-52).');
-  });
+    async function preencher(janela: HTMLElement, campos: { autorizadoPor?: string } = {}) {
+      await within(janela).findByRole('option', { name: /Carlos Souza Teste/ });
+      fireEvent.change(within(janela).getByLabelText('Paciente do encaixe'), {
+        target: { value: '00000000-0000-4000-a000-000000000020' },
+      });
+      fireEvent.change(within(janela).getByLabelText('Horário do encaixe'), { target: { value: '10:30' } });
+      fireEvent.change(within(janela).getByLabelText('Motivo do encaixe'), { target: { value: 'Dor aguda' } });
+      if (campos.autorizadoPor !== undefined) {
+        fireEvent.change(within(janela).getByLabelText('Quem autorizou o encaixe'), {
+          target: { value: campos.autorizadoPor },
+        });
+      }
+    }
 
-  it('na demonstração, abre o modal de novo encaixe e exige o motivo antes de confirmar', () => {
-    vi.mocked(emModoStandalone).mockReturnValue(true);
-    const showPicker = vi.fn();
-    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-      configurable: true,
-      value: showPicker,
+    beforeEach(() => {
+      vi.mocked(encaixeControllerCriar).mockReset();
+      vi.mocked(cadastroControllerListarPacientes).mockResolvedValue({
+        status: 200,
+        data: [{ id: '00000000-0000-4000-a000-000000000020', nome: 'Carlos Souza Teste', dataNascimento: '1985-03-12' }],
+        headers: new Headers(),
+      } as never);
     });
 
-    const queryClient = new QueryClient({
-      defaultOptions: {
-        queries: {
-          retry: false,
-          gcTime: 0,
-        },
-      },
+    it('com dados reais, "Fazer encaixe" está habilitado e abre a T10 no profissional e dia da agenda', async () => {
+      perfilDoTeste.perfil = 'PROFISSIONAL';
+      perfilDoTeste.profissionalId = 'prof-1';
+      const janela = await abrirEncaixe();
+
+      expect(within(janela).getByLabelText('Profissional do encaixe')).toHaveValue('prof-1');
+      expect(within(janela).getByLabelText('Profissional do encaixe')).toBeDisabled();
+      expect(within(janela).getByLabelText('Data do encaixe')).toHaveAttribute('type', 'date');
     });
 
-    render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <AgendaPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    it('Cenário: falha — sem informar quem autorizou, não chama a API e mostra a mensagem do Gherkin', async () => {
+      const janela = await abrirEncaixe();
+      fireEvent.click(within(janela).getByRole('button', { name: 'Confirmar encaixe' }));
+      expect(within(janela).getByRole('alert')).toHaveTextContent('Preencha paciente, profissional, data, horário e motivo.');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Fazer encaixe' }));
-    expect(screen.getByRole('dialog', { name: 'Novo encaixe' })).toBeInTheDocument();
-    expect(screen.getByDisplayValue('Larissa Fernandes')).toBeInTheDocument();
-    expect(screen.getByLabelText('Data do encaixe')).toHaveAttribute('type', 'date');
+      await preencher(janela, { autorizadoPor: '   ' });
+      fireEvent.click(within(janela).getByRole('button', { name: 'Confirmar encaixe' }));
 
-    fireEvent.click(screen.getByLabelText('Data do encaixe'));
-    expect(showPicker).toHaveBeenCalledTimes(1);
-
-    fireEvent.change(screen.getByLabelText('Horário do encaixe'), {
-      target: { value: '14:30' },
+      expect(within(janela).getByRole('alert')).toHaveTextContent('Informe quem autorizou o encaixe');
+      expect(encaixeControllerCriar).not.toHaveBeenCalled();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar encaixe' }));
-    expect(screen.getByText('Preencha todos os campos obrigatórios.')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Motivo do encaixe'), {
-      target: { value: 'Paciente chegou fora do horário habitual.' },
+    it('Cenário: encaixe autorizado — grava na API, fecha a janela e atualiza a agenda', async () => {
+      vi.mocked(encaixeControllerCriar).mockResolvedValue({
+        status: 201,
+        data: { id: 'encaixe-1', encaixe: true } as never,
+        headers: new Headers(),
+      });
+      const janela = await abrirEncaixe();
+      fireEvent.change(within(janela).getByLabelText('Profissional do encaixe'), { target: { value: 'prof-1' } });
+      await preencher(janela, { autorizadoPor: '  Dra. Camila  ' });
+      fireEvent.click(within(janela).getByRole('button', { name: 'Confirmar encaixe' }));
+
+      expect(await screen.findByText('Encaixe registrado.')).toBeInTheDocument();
+      expect(encaixeControllerCriar).toHaveBeenCalledWith({
+        pacienteId: '00000000-0000-4000-a000-000000000020',
+        profissionalId: 'prof-1',
+        data: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        hora: '10:30',
+        tipoAtendimento: 'CONSULTA',
+        autorizadoPor: 'Dra. Camila',
+        motivo: 'Dor aguda',
+      });
+      expect(screen.queryByRole('dialog', { name: 'Novo encaixe' })).not.toBeInTheDocument();
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar encaixe' }));
-    expect(screen.queryByRole('dialog', { name: 'Novo encaixe' })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Encaixe confirmado.');
+
+    it('Cenário: falha — limite do turno atingido mostra a mensagem da API na janela', async () => {
+      vi.mocked(encaixeControllerCriar).mockResolvedValue({
+        status: 409,
+        data: { detail: 'Limite de encaixes do turno atingido', code: 'LIMITE_ENCAIXES_TURNO' } as never,
+        headers: new Headers(),
+      });
+      const janela = await abrirEncaixe();
+      fireEvent.change(within(janela).getByLabelText('Profissional do encaixe'), { target: { value: 'prof-1' } });
+      await preencher(janela, { autorizadoPor: 'Dra. Camila' });
+      fireEvent.click(within(janela).getByRole('button', { name: 'Confirmar encaixe' }));
+
+      expect(await within(janela).findByRole('alert')).toHaveTextContent('Limite de encaixes do turno atingido');
+      expect(screen.getByRole('dialog', { name: 'Novo encaixe' })).toBeInTheDocument();
+    });
+
+    it('agendamento de encaixe aparece com o selo ENCAIXE na linha', async () => {
+      vi.mocked(agendaControllerObter).mockResolvedValueOnce(
+        respostaDaAgenda({
+          data: '2026-11-23',
+          temDisponibilidade: true,
+          horarios: [
+            {
+              inicio: '2026-11-23T13:30:00.000Z',
+              fim: '2026-11-23T14:00:00.000Z',
+              profissional: { id: 'prof-1' },
+              servico: { id: 'service-1' },
+              clinica: { id: 'clinic-1' },
+              modalidade: 'PRESENCIAL',
+              slotId: null,
+              agendamento: {
+                id: 'encaixe-1',
+                status: 'AGENDADO',
+                paciente: { id: '00000000-0000-4000-a000-000000000020' },
+                tipoAtendimento: 'CONSULTA',
+                linkSalaVirtual: null,
+                encaixe: true,
+              },
+            },
+          ],
+        }),
+      );
+      renderizarAgenda();
+
+      const linha = (await screen.findByText('Carlos Souza Teste')).closest('article')!;
+      expect(within(linha).getByText('ENCAIXE')).toBeInTheDocument();
+    });
+
+    it('na demonstração, valida e fecha sem chamar a API', async () => {
+      vi.mocked(emModoStandalone).mockReturnValue(true);
+      renderizarAgenda();
+      fireEvent.click(screen.getByRole('button', { name: 'Fazer encaixe' }));
+      const janela = screen.getByRole('dialog', { name: 'Novo encaixe' });
+      await preencher(janela, { autorizadoPor: 'Dra. Camila' });
+      fireEvent.click(within(janela).getByRole('button', { name: 'Confirmar encaixe' }));
+
+      expect(screen.queryByRole('dialog', { name: 'Novo encaixe' })).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Encaixe registrado.');
+      expect(encaixeControllerCriar).not.toHaveBeenCalled();
+    });
   });
 
   it('abre o modal de cancelamento e exige descrição apenas para Outro', async () => {
@@ -383,6 +614,7 @@ describe('AgendaPage', () => {
               tipoAtendimento: 'CONSULTA',
               linkSalaVirtual: null,
               estudante: null,
+              encaixe: false,
             },
           },
         ],
@@ -433,6 +665,7 @@ describe('AgendaPage', () => {
               tipoAtendimento: 'CONSULTA',
               linkSalaVirtual: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-9',
               estudante: null,
+              encaixe: false,
             },
           },
           {
@@ -448,6 +681,7 @@ describe('AgendaPage', () => {
               tipoAtendimento: 'CONSULTA',
               linkSalaVirtual: null,
               estudante: null,
+              encaixe: false,
             },
           },
         ],

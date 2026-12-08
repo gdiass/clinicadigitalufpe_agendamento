@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Modalidade, StatusAgendamento, TipoAtendimento } from '@prisma/client';
+import { CanalConfirmacao, Modalidade, StatusAgendamento, TipoAtendimento } from '@prisma/client';
 
 /** Referência a um registro do Cadastro (paciente, profissional, clínica ou serviço). */
 export class ReferenciaCadastroDto {
@@ -105,6 +105,17 @@ export class AgendamentoDto {
   @ApiProperty({ description: 'Origem da demanda', nullable: true, type: String })
   origemDemanda!: string | null;
 
+  @ApiProperty({ description: 'Quando o paciente confirmou presença (ISO 8601), US-04', nullable: true, type: String })
+  confirmadoEm!: string | null;
+
+  @ApiProperty({
+    description: 'Canal da confirmação de presença (US-04)',
+    enum: CanalConfirmacao,
+    enumName: 'CanalConfirmacao',
+    nullable: true,
+  })
+  canalConfirmacao!: CanalConfirmacao | null;
+
   @ApiProperty({ description: 'Chegada do paciente (ISO 8601)', nullable: true, type: String })
   chegadaEm!: string | null;
 
@@ -131,6 +142,17 @@ export class AgendamentoDto {
 
   @ApiProperty({ description: 'Preceptor responsável pelo estudante (US-11)', type: ReferenciaCadastroDto, nullable: true })
   preceptor!: ReferenciaCadastroDto | null;
+  @ApiProperty({ description: 'Encaixe fora dos slots livres (US-13)' })
+  encaixe!: boolean;
+
+  @ApiProperty({ description: 'Quem autorizou o encaixe; null quando não é encaixe', nullable: true, type: String })
+  encaixeAutorizadoPor!: string | null;
+  @ApiProperty({
+    description: 'Novo agendamento criado pela remarcação deste (US-09); null se não foi remarcado',
+    nullable: true,
+    type: String,
+  })
+  remarcadoParaId!: string | null;
 
   @ApiProperty({ description: 'Trocas de estado em ordem cronológica', type: [HistoricoStatusDto] })
   historico!: HistoricoStatusDto[];

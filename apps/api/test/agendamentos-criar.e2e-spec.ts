@@ -128,11 +128,15 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
         slot: { id: ana.slots['09:00'].id, inicio: isoEmRecife(DATA, '09:00'), fim: isoEmRecife(DATA, '09:30') },
         motivo: 'Dor lombar',
         origemDemanda: null,
+        confirmadoEm: null,
+        canalConfirmacao: null,
         chegadaEm: null,
         canceladoEm: null,
         agendamentoOrigemId: null,
         estudante: null,
         preceptor: null,
+        encaixe: false,
+        encaixeAutorizadoPor: null,
       });
       expect(resposta.body.historico).toEqual([
         {

@@ -31,7 +31,15 @@ function horario(id: string, pacienteId: string, status: StatusAgendamento, hora
     clinica: { id: 'clin-1' },
     modalidade: 'PRESENCIAL',
     slotId: null,
-    agendamento: { id, status, paciente: { id: pacienteId }, tipoAtendimento: 'CONSULTA', linkSalaVirtual: null, estudante: null },
+    agendamento: {
+      id,
+      status,
+      paciente: { id: pacienteId },
+      tipoAtendimento: 'CONSULTA',
+      linkSalaVirtual: null,
+      encaixe: false,
+      estudante: null,
+    },
   };
 }
 

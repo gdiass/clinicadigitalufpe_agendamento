@@ -68,6 +68,7 @@ function horario(
           tipoAtendimento: 'CONSULTA',
           linkSalaVirtual: null,
           estudante: null,
+          encaixe: false,
         }
       : null,
   };
