@@ -32,6 +32,10 @@ export function paraAgendamentoDto(agendamento: AgendamentoDetalhado): Agendamen
     slot: agendamento.slot
       ? { id: agendamento.slot.id, inicio: agendamento.slot.inicio.toISOString(), fim: agendamento.slot.fim.toISOString() }
       : null,
+    salaVirtual:
+      agendamento.salaVirtualId && agendamento.linkSalaVirtual
+        ? { id: agendamento.salaVirtualId, link: agendamento.linkSalaVirtual }
+        : null,
     motivo: agendamento.motivo,
     origemDemanda: agendamento.origemDemanda,
     chegadaEm: isoOuNull(agendamento.chegadaEm),

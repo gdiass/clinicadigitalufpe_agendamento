@@ -7,9 +7,10 @@ import type { StatusAgendamento } from '@/lib/api-client/models';
 import { agendamentoDeTeste, ID_DE_TESTE } from '../agendamento-de-teste';
 import { AgendamentoDetalhePage } from '../agendamento-detalhe-page';
 import { ACOES_DO_DETALHE } from './index';
-import { MOTIVO_FORA_DO_DIA } from './registrar-chegada';
+import { DICA_REMOTO, MOTIVO_FORA_DO_DIA } from './registrar-chegada';
 
 vi.mock('@/lib/api-client', () => ({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
   agendamentosControllerObter: vi.fn(),
   registrarChegadaControllerRegistrar: vi.fn(),
   cadastroControllerListarProfissionais: vi.fn().mockResolvedValue({ status: 200, data: [] }),
@@ -149,5 +150,40 @@ describe('Ação Registrar chegada na T05 (US-05)', () => {
     fireEvent.click((await botaoRegistrarChegada())!);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível completar a ação. Tente novamente.');
+  });
+
+  describe('atendimento remoto (US-10): a chegada é a entrada na sessão', () => {
+    it('mostra "Registrar entrada na sessão" com a dica do remoto', async () => {
+      comStatus('CONFIRMADO', { modalidade: 'REMOTO' });
+      renderizar();
+
+      await screen.findByRole('heading', { level: 1 });
+      expect(screen.getByRole('button', { name: /registrar entrada na sessão/i })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: /registrar chegada/i })).not.toBeInTheDocument();
+      expect(screen.getByText(DICA_REMOTO)).toBeInTheDocument();
+    });
+
+    it('registra pela mesma rota de chegada e confirma "Entrada na sessão registrada"', async () => {
+      comStatus('CONFIRMADO', { modalidade: 'REMOTO' });
+      vi.mocked(registrarChegadaControllerRegistrar).mockResolvedValue({
+        status: 200,
+        data: agendamentoDeTeste({ status: 'CHEGOU', modalidade: 'REMOTO', chegadaEm: '2026-10-06T11:50:00.000Z' }),
+        headers: new Headers(),
+      });
+      renderizar();
+
+      fireEvent.click(await screen.findByRole('button', { name: /registrar entrada na sessão/i }));
+
+      expect(await screen.findByText('Entrada na sessão registrada às 08:50.')).toBeInTheDocument();
+      expect(registrarChegadaControllerRegistrar).toHaveBeenCalledWith(ID_DE_TESTE, {});
+    });
+
+    it('presencial continua "Registrar chegada", sem a dica do remoto', async () => {
+      comStatus('CONFIRMADO');
+      renderizar();
+
+      expect(await botaoRegistrarChegada()).toBeEnabled();
+      expect(screen.queryByText(DICA_REMOTO)).not.toBeInTheDocument();
+    });
   });
 });

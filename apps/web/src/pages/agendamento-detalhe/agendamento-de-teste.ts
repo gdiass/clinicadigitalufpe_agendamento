@@ -25,6 +25,7 @@ export function agendamentoDeTeste(extra: Partial<AgendamentoDto> = {}): Agendam
     motivoCancelamento: null,
     canceladoPorId: null,
     agendamentoOrigemId: null,
+    salaVirtual: null,
     historico: [
       {
         id: 'h1',

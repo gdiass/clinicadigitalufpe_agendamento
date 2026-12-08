@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import { Badge } from '@/components/ui/badge';
 import { ActionFeedback, EmptyState, ErrorState, LoadingState } from '@/components/ui/state-feedback';
 import { usePerfil } from '@/hooks/use-perfil';
+import { usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
 import { agendaControllerObter } from '@/lib/api-client';
 import type { AgendamentoDto, HorarioDaAgendaDto, StatusAgendamento } from '@/lib/api-client/models';
 import { chaveDoAgendamento } from '../agendamento-detalhe/agendamento-detalhe-page';
@@ -18,6 +19,7 @@ import {
   textoTipoAtendimento,
   varianteStatus,
 } from '../agendamento-detalhe/formatacao';
+import { LinkSalaVirtual, salaVirtualAberta, SeloRemoto } from '../agendamento-detalhe/sala-virtual';
 import { EncerrarAtendimentoAcao, IniciarAtendimentoAcao } from './acoes-de-atendimento';
 import './meus-atendimentos-page.css';
 
@@ -57,6 +59,7 @@ function LinkProntuario({ status }: { status: StatusAgendamento }) {
 
 /** T08 — Meus atendimentos: lista do dia do profissional, com iniciar e encerrar (US-06). */
 export function MeusAtendimentosPage() {
+  usePacientesDoCadastro(); // nomes dos pacientes do Cadastro, inclusive os recém-cadastrados
   const queryClient = useQueryClient();
   const { perfil, profissionalId, isLoading: perfilCarregando } = usePerfil();
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -139,7 +142,7 @@ export function MeusAtendimentosPage() {
         <EmptyState title="Nenhum atendimento hoje" description="Você não tem pacientes agendados para hoje." />
       ) : (
         <ul className="t08-lista" aria-label="Atendimentos do dia">
-          {horarios.map(({ inicio, fim, agendamento }) => (
+          {horarios.map(({ inicio, fim, modalidade, agendamento }) => (
             <li
               key={agendamento.id}
               className="t08-item"
@@ -160,12 +163,16 @@ export function MeusAtendimentosPage() {
                     <Badge variant={varianteStatus(agendamento.status)} className="t08-estado">
                       {textoStatus(agendamento.status)}
                     </Badge>
+                    <SeloRemoto modalidade={modalidade} />
                   </div>
-                  <p className="t08-tipo">{textoTipoAtendimento(agendamento.tipoAtendimento)}</p>
+                  <p className="t08-tipo">
+                    {textoTipoAtendimento(agendamento.tipoAtendimento)}
+                  </p>
                 </div>
               </div>
 
               <div className="t08-acoes">
+                {agendamento.linkSalaVirtual && salaVirtualAberta(agendamento.status) && <LinkSalaVirtual link={agendamento.linkSalaVirtual} rotulo="Entrar na sala" />}
                 <LinkProntuario status={agendamento.status} />
                 <SituacaoSemAcao status={agendamento.status} />
                 <IniciarAtendimentoAcao

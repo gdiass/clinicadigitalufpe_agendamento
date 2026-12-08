@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
-import { Prisma, StatusAgendamento } from '@prisma/client';
+import { Modalidade, Prisma, StatusAgendamento } from '@prisma/client';
 import { CADASTRO_PROVIDER_TOKEN, type CadastroProvider } from '../../cadastro/cadastro.provider';
 import { PrismaService } from '../../prisma/prisma.service';
+import { TELESSAUDE_PROVIDER_TOKEN, type TelessaudeProvider } from '../../telessaude/telessaude.provider';
 import { INCLUDE_DETALHE, paraAgendamentoDto } from '../agendamento-detalhe';
 import { AgendamentoDto } from '../agendamento.dto';
 import { STATUS_QUE_LIBERAM_SLOT } from '../ocupacao-slot';
@@ -10,6 +12,8 @@ import { AgendamentoConflitanteDto, CriarAgendamentoDto, HorarioLivreSugeridoDto
 
 export const CODIGO_HORARIO_INDISPONIVEL = 'HORARIO_INDISPONIVEL';
 export const CODIGO_CONFLITO_PACIENTE = 'CONFLITO_PACIENTE';
+export const CODIGO_HORARIO_JA_PASSOU = 'HORARIO_JA_PASSOU';
+export const MENSAGEM_HORARIO_JA_PASSOU = 'Este horário já passou. Escolha um horário futuro.';
 export const MAXIMO_DE_SUGESTOES = 3;
 
 const INCLUDE_SLOT_COM_DISPONIBILIDADE = { disponibilidade: true } satisfies Prisma.SlotInclude;
@@ -34,6 +38,12 @@ const FORMATO_DATA_RECIFE = new Intl.DateTimeFormat('pt-BR', {
 function erroDeCampo(campo: string, mensagem: string): BadRequestException {
   return new BadRequestException({ message: mensagem, errors: { [campo]: [mensagem] } });
 }
+
+/** Mensagem quando a modalidade pedida não é a que o horário oferece (US-10). */
+export const MENSAGEM_MODALIDADE_INDISPONIVEL: Record<Modalidade, string> = {
+  [Modalidade.REMOTO]: 'Este horário não oferece atendimento remoto.',
+  [Modalidade.PRESENCIAL]: 'Este horário não oferece atendimento presencial.',
+};
 
 /** Mensagem do cenário "paciente já agendado no mesmo horário" da US-03, com o horário existente em Recife. */
 export function mensagemConflitoPaciente(inicio: Date, fim: Date): string {
@@ -76,12 +86,17 @@ export function ehSlotJaOcupadoNoBanco(error: unknown): boolean {
  * Marca o paciente no slot (US-03). Trava a agenda do profissional e a do paciente, confere
  * que o slot está livre e que o paciente não tem outro agendamento no horário, e cria o
  * agendamento AGENDADO com o primeiro registro do histórico, tudo na mesma transação.
+ *
+ * Remoto (US-10): a modalidade é a da disponibilidade; se a tela pedir outra, a API recusa.
+ * No REMOTO, o Telessaúde cria a sala virtual depois das checagens de conflito, e o link
+ * fica gravado no agendamento.
  */
 @Injectable()
 export class CriarAgendamentoService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(CADASTRO_PROVIDER_TOKEN) private readonly cadastro: CadastroProvider,
+    @Inject(TELESSAUDE_PROVIDER_TOKEN) private readonly telessaude: TelessaudeProvider,
   ) {}
 
   async criar(dto: CriarAgendamentoDto, responsavelId: string): Promise<AgendamentoDto> {
@@ -98,6 +113,16 @@ export class CriarAgendamentoService {
       throw erroDeCampo('slotId', 'Horário não encontrado na agenda.');
     }
 
+    // Não se marca paciente num horário que já começou (a recepção usaria a falta ou o encaixe).
+    if (slot.inicio.getTime() <= Date.now()) {
+      throw new ConflictException({ message: MENSAGEM_HORARIO_JA_PASSOU, code: CODIGO_HORARIO_JA_PASSOU });
+    }
+
+    const modalidade = slot.disponibilidade.modalidade;
+    if (dto.modalidade && dto.modalidade !== modalidade) {
+      throw erroDeCampo('modalidade', MENSAGEM_MODALIDADE_INDISPONIVEL[dto.modalidade]);
+    }
+
     try {
       const criado = await this.prisma.$transaction(async (tx) => {
         await travarAgendaDoProfissional(tx, slot.disponibilidade.profissionalId);
@@ -105,14 +130,29 @@ export class CriarAgendamentoService {
         await this.garantirSlotLivre(tx, slot);
         await this.garantirPacienteSemConflito(tx, dto.pacienteId, slot.inicio, slot.fim);
 
+        const id = randomUUID();
+        const sala =
+          modalidade === Modalidade.REMOTO
+            ? await this.telessaude.criarSala({
+                agendamentoId: id,
+                pacienteId: dto.pacienteId,
+                profissionalId: slot.disponibilidade.profissionalId,
+                inicio: slot.inicio,
+                fim: slot.fim,
+              })
+            : null;
+
         return tx.agendamento.create({
           data: {
+            id,
             slotId: slot.id,
             pacienteId: dto.pacienteId,
             profissionalId: slot.disponibilidade.profissionalId,
             servicoId: slot.disponibilidade.servicoId,
             clinicaId: slot.disponibilidade.clinicaId,
-            modalidade: slot.disponibilidade.modalidade,
+            modalidade,
+            salaVirtualId: sala?.id ?? null,
+            linkSalaVirtual: sala?.link ?? null,
             inicio: slot.inicio,
             fim: slot.fim,
             tipoAtendimento: dto.tipoAtendimento,
@@ -178,12 +218,15 @@ export class CriarAgendamentoService {
     db: Prisma.TransactionClient,
     slot: SlotEscolhido,
   ): Promise<HorarioLivreSugeridoDto[]> {
+    // Sugere só depois do slot escolhido (que já foi conferido como futuro em criar) e na mesma
+    // modalidade: com "Remoto" marcado na T03, uma sugestão presencial seria recusada ao clicar.
     const livres = await db.slot.findMany({
       where: {
         inicio: { gt: slot.inicio },
         disponibilidade: {
           profissionalId: slot.disponibilidade.profissionalId,
           servicoId: slot.disponibilidade.servicoId,
+          modalidade: slot.disponibilidade.modalidade,
         },
         agendamentos: { none: { status: { notIn: STATUS_QUE_LIBERAM_SLOT } } },
       },

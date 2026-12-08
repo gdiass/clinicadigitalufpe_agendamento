@@ -14,6 +14,18 @@ const NOMES_PACIENTES_DEMO: Record<string, string> = {
   'demo-paciente-ana': 'Ana Paula Mendes',
 };
 
+/** Pacientes do seed que o Cadastro (mock) reconhece, para a T03 escolher enquanto não há busca. */
+export const PACIENTES_DO_CADASTRO_DEMO = [
+  '00000000-0000-4000-a000-000000000020',
+  '00000000-0000-4000-a000-000000000021',
+  '00000000-0000-4000-a000-000000000022',
+].map((id) => ({ id, nome: NOMES_PACIENTES_DEMO[id] }));
+
+/** Guarda os nomes vindos do Cadastro (ex.: paciente recém-cadastrado), usados por nomePaciente. */
+export function registrarNomesDePacientes(pacientes: ReadonlyArray<{ id: string; nome: string }>): void {
+  for (const { id, nome } of pacientes) NOMES_PACIENTES_DEMO[id] = nome;
+}
+
 export function nomePaciente(id: string): string {
   return NOMES_PACIENTES_DEMO[id] ?? `Paciente ${id.slice(-6).toUpperCase()}`;
 }

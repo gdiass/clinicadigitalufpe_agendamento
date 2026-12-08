@@ -19,6 +19,18 @@ export class SlotDoAgendamentoDto {
   fim!: string;
 }
 
+/** Sala virtual do Telessaúde onde acontece o atendimento remoto (US-10). */
+export class SalaVirtualDto {
+  @ApiProperty({ description: 'Identificador da sala no Telessaúde', example: 'sala-3f0c2a52-8a43-4f61-9a8b-0d3b1f9b2c11' })
+  id!: string;
+
+  @ApiProperty({
+    description: 'Link de entrada na sala',
+    example: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-3f0c2a52-8a43-4f61-9a8b-0d3b1f9b2c11',
+  })
+  link!: string;
+}
+
 /** Uma troca de estado registrada no histórico do agendamento. */
 export class HistoricoStatusDto {
   @ApiProperty({ description: 'Identificador do registro' })
@@ -79,6 +91,13 @@ export class AgendamentoDto {
 
   @ApiProperty({ description: 'Slot da agenda reservado na marcação; null quando não há slot (ex.: encaixe). Em CANCELADO e REMARCADO o slot continua aqui, mas já está livre na agenda', type: SlotDoAgendamentoDto, nullable: true })
   slot!: SlotDoAgendamentoDto | null;
+
+  @ApiProperty({
+    description: 'Sala virtual do Telessaúde; só no REMOTO, null no PRESENCIAL',
+    type: SalaVirtualDto,
+    nullable: true,
+  })
+  salaVirtual!: SalaVirtualDto | null;
 
   @ApiProperty({ description: 'Motivo do atendimento', nullable: true, type: String })
   motivo!: string | null;

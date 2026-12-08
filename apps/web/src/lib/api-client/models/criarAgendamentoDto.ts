@@ -5,6 +5,7 @@
  * API REST do AppStart - Especificação OpenAPI 3.0
  * OpenAPI spec version: 1.0.0
  */
+import type { Modalidade } from './modalidade';
 import type { TipoAtendimento } from './tipoAtendimento';
 
 export interface CriarAgendamentoDto {
@@ -14,6 +15,8 @@ export interface CriarAgendamentoDto {
   pacienteId: string;
   /** Tipo do atendimento */
   tipoAtendimento: TipoAtendimento;
+  /** Modalidade pedida (US-10). Precisa ser a que a disponibilidade do slot oferece; sem o campo, vale a modalidade da disponibilidade. */
+  modalidade?: Modalidade;
   /**
      * Motivo do atendimento
      * @maxLength 500

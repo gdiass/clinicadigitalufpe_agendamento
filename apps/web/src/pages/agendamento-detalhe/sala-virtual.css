@@ -1,0 +1,24 @@
+.sala-virtual-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--brand-primary, #69139d);
+  border-radius: 8px;
+  background: var(--brand-subtle, #f5eff8);
+  padding: 6px 12px;
+  color: var(--brand-text, #69139d);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  word-break: break-word;
+}
+
+.sala-virtual-link:hover {
+  background: var(--brand-primary, #69139d);
+  color: var(--on-brand, #fff);
+}
+
+.sala-virtual-link:focus-visible {
+  outline: 2px solid var(--brand-primary, #69139d);
+  outline-offset: 2px;
+}

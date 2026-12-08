@@ -11,6 +11,7 @@ import { MeusAtendimentosPage } from './meus-atendimentos-page';
 vi.mock('@/hooks/use-perfil', () => ({ usePerfil: vi.fn() }));
 
 vi.mock('@/lib/api-client', () => ({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
   agendaControllerObter: vi.fn(),
   atendimentoControllerIniciar: vi.fn(),
   atendimentoControllerEncerrar: vi.fn(),
@@ -30,7 +31,7 @@ function horario(id: string, pacienteId: string, status: StatusAgendamento, hora
     clinica: { id: 'clin-1' },
     modalidade: 'PRESENCIAL',
     slotId: null,
-    agendamento: { id, status, paciente: { id: pacienteId }, tipoAtendimento: 'CONSULTA' },
+    agendamento: { id, status, paciente: { id: pacienteId }, tipoAtendimento: 'CONSULTA', linkSalaVirtual: null },
   };
 }
 
@@ -210,5 +211,34 @@ describe('MeusAtendimentosPage (T08, US-06)', () => {
 
     expect(await screen.findByText('Não foi possível carregar seus atendimentos')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /tentar novamente/i })).toBeInTheDocument();
+  });
+
+  it('atendimento remoto mostra "Remoto" e o link da sala virtual (US-10)', async () => {
+    const remoto = horario('a1', CARLOS, 'CONFIRMADO', '09:00');
+    agendaCom([
+      { ...remoto, modalidade: 'REMOTO', agendamento: { ...remoto.agendamento!, linkSalaVirtual: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1' } },
+      horario('a2', LUANA, 'CONFIRMADO', '10:00'),
+    ]);
+    renderizar();
+
+    const linhaRemota = within(await screen.findByRole('link', { name: 'Carlos Souza Teste' }).then((l) => l.closest('li') as HTMLElement));
+    expect(linhaRemota.getByText('Remoto')).toBeInTheDocument();
+    expect(within(linhaDe('Luana Teste Silva')).queryByText('Remoto')).not.toBeInTheDocument();
+    expect(linhaRemota.getByRole('link', { name: /Entrar na sala/ })).toHaveAttribute('href', 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1');
+    expect(within(linhaDe('Luana Teste Silva')).queryByRole('link', { name: /Entrar na sala/ })).not.toBeInTheDocument();
+  });
+
+  it('atendimento remoto encerrado (realizado ou falta) não oferece entrar na sala', async () => {
+    const link = 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1';
+    const realizado = horario('a1', CARLOS, 'REALIZADO', '09:00');
+    const faltou = horario('a2', LUANA, 'FALTOU', '10:00');
+    agendaCom([
+      { ...realizado, modalidade: 'REMOTO', agendamento: { ...realizado.agendamento!, linkSalaVirtual: link } },
+      { ...faltou, modalidade: 'REMOTO', agendamento: { ...faltou.agendamento!, linkSalaVirtual: link } },
+    ]);
+    renderizar();
+
+    await screen.findByRole('link', { name: 'Carlos Souza Teste' });
+    expect(screen.queryByRole('link', { name: /Entrar na sala/ })).not.toBeInTheDocument();
   });
 });

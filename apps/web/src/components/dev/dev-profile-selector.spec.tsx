@@ -38,6 +38,25 @@ describe('DevProfileSelector', () => {
     expect(queryClient.invalidateQueries).toHaveBeenCalled();
   });
 
+  it('deixa claro o perfil atual: rótulo "Você está como" e botão ativo marcado', async () => {
+    window.localStorage.setItem('dev_perfil', 'RECEPCAO');
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DevProfileSelector />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByTestId('dev-perfil-atual')).toHaveTextContent('Recepção');
+    expect(screen.getByTestId('dev-select-recepcao')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('dev-select-profissional')).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(screen.getByTestId('dev-select-profissional'));
+
+    expect(await screen.findByTestId('dev-perfil-atual')).toHaveTextContent('Profissional (Dra. Ana)');
+    expect(screen.getByTestId('dev-select-profissional')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('dev-select-recepcao')).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('grava em localStorage e invalida queries ao selecionar Recepção', async () => {
     window.localStorage.setItem('dev_perfil', 'PROFISSIONAL');
 

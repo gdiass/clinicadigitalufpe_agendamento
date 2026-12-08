@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import {
   CadastroProvider,
   Clinica,
+  NovoPaciente,
   Paciente,
   Profissional,
   Servico,
@@ -58,16 +60,42 @@ function normalizar(texto: string): string {
 
 @Injectable()
 export class CadastroMockProvider implements CadastroProvider {
+  /**
+   * Pacientes desta instância: os do seed mais os cadastrados pela recepção.
+   * Ficam só em memória, então os novos somem quando a API reinicia.
+   */
+  private readonly pacientes: Paciente[] = PACIENTES.map((p) => ({ ...p }));
+
   async buscarPacientes(termo: string): Promise<Paciente[]> {
     const busca = normalizar(termo);
     if (busca === '') {
       return [];
     }
-    return PACIENTES.filter((p) => normalizar(p.nome).includes(busca));
+    return this.pacientes.filter(
+      (p) => normalizar(p.nome).includes(busca) || (p.nomeCivil !== undefined && normalizar(p.nomeCivil).includes(busca)),
+    );
   }
 
   async obterPaciente(id: string): Promise<Paciente | null> {
-    return PACIENTES.find((p) => p.id === id) ?? null;
+    return this.pacientes.find((p) => p.id === id) ?? null;
+  }
+
+  async listarPacientes(): Promise<Paciente[]> {
+    return [...this.pacientes].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  }
+
+  async cadastrarPaciente(dados: NovoPaciente): Promise<Paciente> {
+    const nomeSocial = dados.nomeSocial?.trim();
+    const paciente: Paciente = {
+      id: randomUUID(),
+      nome: nomeSocial || dados.nomeCivil.trim(),
+      ...(nomeSocial ? { nomeCivil: dados.nomeCivil.trim() } : {}),
+      dataNascimento: dados.dataNascimento,
+      telefone: dados.telefone.trim(),
+      ...(dados.email?.trim() ? { email: dados.email.trim() } : {}),
+    };
+    this.pacientes.push(paciente);
+    return { ...paciente };
   }
 
   async listarProfissionais(): Promise<Profissional[]> {
