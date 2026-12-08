@@ -30,6 +30,8 @@ const SELECT_AGENDAMENTO_DA_AGENDA = {
   modalidade: true,
   tipoAtendimento: true,
   linkSalaVirtual: true,
+  estudante: true,
+  encaixe: true,
 } satisfies Prisma.AgendamentoSelect;
 
 /** Disponibilidade do dia com os slots e quantos agendamentos ativos cada um tem. */
@@ -105,6 +107,8 @@ export function montarHorarios(
       status: agendamento.status,
       paciente: { id: agendamento.pacienteId },
       tipoAtendimento: agendamento.tipoAtendimento,
+      estudante: agendamento.estudante,
+      encaixe: agendamento.encaixe,
       linkSalaVirtual: agendamento.linkSalaVirtual,
     },
   }));

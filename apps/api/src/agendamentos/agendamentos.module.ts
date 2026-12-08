@@ -7,11 +7,21 @@ import { AgendamentosController } from './agendamentos.controller';
 import { AgendamentosService } from './agendamentos.service';
 import { CriarAgendamentoController } from './criacao/criar-agendamento.controller';
 import { CriarAgendamentoService } from './criacao/criar-agendamento.service';
+import { EncaixeController } from './encaixe/encaixe.controller';
+import { EncaixeService } from './encaixe/encaixe.service';
+import { LIMITE_ENCAIXES_POR_TURNO, lerLimiteDeEncaixes } from './encaixe/turnos';
 
 @Module({
   imports: [CadastroModule, TelessaudeModule],
-  controllers: [AgendamentosController, CriarAgendamentoController, ...ACOES_CONTROLLERS],
-  providers: [AgendamentosService, AgendamentoEstadoService, CriarAgendamentoService, ...ACOES_PROVIDERS],
+  controllers: [AgendamentosController, CriarAgendamentoController, EncaixeController, ...ACOES_CONTROLLERS],
+  providers: [
+    AgendamentosService,
+    AgendamentoEstadoService,
+    CriarAgendamentoService,
+    EncaixeService,
+    { provide: LIMITE_ENCAIXES_POR_TURNO, useFactory: () => lerLimiteDeEncaixes() },
+    ...ACOES_PROVIDERS,
+  ],
   exports: [AgendamentosService, AgendamentoEstadoService],
 })
 export class AgendamentosModule {}

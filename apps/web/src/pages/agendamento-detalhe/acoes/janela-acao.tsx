@@ -8,6 +8,8 @@ export interface JanelaAcaoProps {
   descricao: ReactNode;
   rotuloConfirmar: string;
   rotuloVoltar?: string;
+  /** Cor do botão de confirmar: vermelho para ações que encerram o agendamento, padrão para as demais. */
+  varianteConfirmar?: 'default' | 'destructive';
   enviando: boolean;
   erro?: string;
   onConfirmar: () => void;
@@ -24,6 +26,7 @@ export function JanelaAcao({
   descricao,
   rotuloConfirmar,
   rotuloVoltar = 'Voltar',
+  varianteConfirmar = 'destructive',
   enviando,
   erro,
   onConfirmar,
@@ -84,7 +87,7 @@ export function JanelaAcao({
           <Button variant="outline" onClick={onFechar} disabled={enviando}>
             {rotuloVoltar}
           </Button>
-          <Button variant="destructive" onClick={onConfirmar} isLoading={enviando}>
+          <Button variant={varianteConfirmar} onClick={onConfirmar} isLoading={enviando}>
             {rotuloConfirmar}
           </Button>
         </div>

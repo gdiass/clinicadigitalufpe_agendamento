@@ -115,6 +115,18 @@ export function textoTipoAtendimento(tipo: string): string {
   return TEXTOS_TIPO[tipo] ?? 'Atendimento';
 }
 
+const TEXTOS_CANAL: Record<string, string> = {
+  TELEFONE: 'Telefone',
+  PRESENCIAL: 'Presencial',
+  MENSAGEM: 'Mensagem (WhatsApp, SMS)',
+  OUTRO: 'Outro',
+};
+
+/** Canal da confirmação de presença (US-04) para mostrar na tela. */
+export function textoCanalConfirmacao(canal: string): string {
+  return TEXTOS_CANAL[canal] ?? 'Outro';
+}
+
 export function textoModalidade(modalidade: string): string {
   return modalidade === 'REMOTO' ? 'Remoto' : 'Presencial';
 }
