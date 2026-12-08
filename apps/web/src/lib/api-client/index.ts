@@ -18,6 +18,7 @@ import type {
   CreateDisponibilidadeDto,
   CreateTaskDto,
   CriarAgendamentoDto,
+  CriarEncaixeDto,
   DisponibilidadeDto,
   DisponibilidadesControllerListarParams,
   PacienteDto,
@@ -528,6 +529,74 @@ return customFetch<criarAgendamentoControllerCriarResponse>(getCriarAgendamentoC
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(criarAgendamentoDto)
+  }
+);}
+
+
+
+export type encaixeControllerCriarResponse201 = {
+  data: AgendamentoDto
+  status: 201
+}
+
+export type encaixeControllerCriarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type encaixeControllerCriarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type encaixeControllerCriarResponse409 = {
+  data: ConflitoAoAgendarProblemDto
+  status: 409
+}
+
+export type encaixeControllerCriarResponseSuccess = (encaixeControllerCriarResponse201) & {
+  headers: Headers;
+};
+export type encaixeControllerCriarResponseError = (encaixeControllerCriarResponse400 | encaixeControllerCriarResponse401 | encaixeControllerCriarResponse409) & {
+  headers: Headers;
+};
+
+export type encaixeControllerCriarResponse = (encaixeControllerCriarResponseSuccess | encaixeControllerCriarResponseError)
+
+export const getEncaixeControllerCriarUrl = () => {
+
+
+
+
+  return `/api/v1/agendamentos/encaixes`
+}
+
+/**
+ * Cria um agendamento AGENDADO marcado como encaixe, fora dos slots livres, na agenda do dia do profissional, com quem autorizou registrado. Respeita o limite de encaixes por turno, se configurado (ENCAIXE_LIMITE_POR_TURNO), e o paciente não pode ter outro agendamento no mesmo horário.
+ * @summary Encaixar paciente na agenda do dia (US-13)
+ */
+export const encaixeControllerCriar = async (criarEncaixeDto: CriarEncaixeDto, options?: Parameters<typeof customFetch>[1]): Promise<encaixeControllerCriarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<encaixeControllerCriarResponse>(getEncaixeControllerCriarUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(criarEncaixeDto)
   }
 );}
 

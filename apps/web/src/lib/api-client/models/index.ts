@@ -25,6 +25,7 @@ export * from './createTaskDtoPriority';
 export * from './createUserDto';
 export * from './createUserDtoRole';
 export * from './criarAgendamentoDto';
+export * from './criarEncaixeDto';
 export * from './disponibilidadeDto';
 export * from './disponibilidadesControllerListarParams';
 export * from './historicoStatusDto';

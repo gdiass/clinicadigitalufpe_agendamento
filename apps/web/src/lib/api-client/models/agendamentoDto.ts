@@ -89,6 +89,13 @@ export interface AgendamentoDto {
      * @nullable
      */
   agendamentoOrigemId: string | null;
+  /** Encaixe fora dos slots livres (US-13) */
+  encaixe: boolean;
+  /**
+     * Quem autorizou o encaixe; null quando não é encaixe
+     * @nullable
+     */
+  encaixeAutorizadoPor: string | null;
   /** Trocas de estado em ordem cronológica */
   historico: HistoricoStatusDto[];
   /** Data de criação */

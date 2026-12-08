@@ -30,6 +30,8 @@ function agendamentoConfirmado(extra: Partial<AgendamentoDetalhado> = {}): Agend
     motivoCancelamento: null,
     canceladoPorId: null,
     agendamentoOrigemId: null,
+    encaixe: false,
+    encaixeAutorizadoPor: null,
     salaVirtualId: null,
     linkSalaVirtual: null,
     createdAt: new Date('2026-10-01T12:00:00.000Z'),
@@ -97,6 +99,8 @@ describe('paraAgendamentoDto', () => {
       motivoCancelamento: null,
       canceladoPorId: null,
       agendamentoOrigemId: null,
+      encaixe: false,
+      encaixeAutorizadoPor: null,
       salaVirtual: null,
       historico: [
         {

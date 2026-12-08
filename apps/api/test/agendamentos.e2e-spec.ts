@@ -22,6 +22,8 @@ const CAMPOS_DO_DETALHE = [
   'chegadaEm',
   'clinica',
   'createdAt',
+  'encaixe',
+  'encaixeAutorizadoPor',
   'fim',
   'fimAtendimentoEm',
   'historico',

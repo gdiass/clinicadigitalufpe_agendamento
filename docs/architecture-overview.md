@@ -215,6 +215,7 @@ O **atendimento remoto** (US-10, DS-48/DS-49) usa a mesma rota. A modalidade é 
 | `GET` | `/api/v1/cadastro/servicos` | Shell (`ShellAuthGuard`) | `USER` | Lista os serviços do Cadastro (filtros das telas da Agenda, DS-63) |
 | `GET` | `/api/v1/cadastro/clinicas` | Shell (`ShellAuthGuard`) | `USER` | Lista as clínicas do Cadastro (filtros das telas da Agenda, DS-63) |    
 | `POST` | `/api/v1/agendamentos` | Shell (`ShellAuthGuard`) | `USER` | Agenda o paciente em um slot livre: nasce `AGENDADO`, com bloqueio de conflito do profissional e do paciente (US-03, DS-21); no remoto confere a modalidade e cria a sala virtual do Telessaúde (US-10, DS-49) |
+| `POST` | `/api/v1/agendamentos/encaixes` | Shell (`ShellAuthGuard`) | `USER` | Encaixe fora dos slots livres na agenda do dia do profissional, com quem autorizou; respeita `ENCAIXE_LIMITE_POR_TURNO` e o conflito do paciente (US-13, DS-53) |
 | `GET` | `/api/v1/agendamentos/:id` | Shell (`ShellAuthGuard`) | `USER` | Detalhe do agendamento: estado, horários, slot, participantes e histórico de status (DS-74) |
 | `GET` | `/api/v1/agenda` | Shell (`ShellAuthGuard`) | `USER` | Agenda do dia: horários livres e agendamentos com estado, por data, profissional e serviço (US-12, DS-13) |
 | `POST` | `/api/v1/agendamentos/:id/chegada` | Shell (`ShellAuthGuard`) | `USER` | Registra a chegada (`CHEGOU`), só no dia do agendamento em Recife (US-05, DS-25) |

@@ -66,6 +66,9 @@ function DadosDoAgendamento({
         <Campo rotulo="Serviço">{nomeServico}</Campo>
         <Campo rotulo="Tipo">{textoTipoAtendimento(agendamento.tipoAtendimento)}</Campo>
         <Campo rotulo="Modalidade">{textoModalidade(agendamento.modalidade)}</Campo>
+        {agendamento.encaixe && (
+          <Campo rotulo="Encaixe">Autorizado por {agendamento.encaixeAutorizadoPor ?? 'não informado'}</Campo>
+        )}
         {agendamento.salaVirtual && (
           <Campo rotulo="Sala virtual (Telessaúde)">
             {salaVirtualAberta(agendamento.status) ? (

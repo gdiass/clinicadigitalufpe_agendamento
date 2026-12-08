@@ -60,6 +60,8 @@ function agendamentoCriado() {
     motivoCancelamento: null,
     canceladoPorId: null,
     agendamentoOrigemId: null,
+    encaixe: false,
+    encaixeAutorizadoPor: null,
     salaVirtualId: null,
     linkSalaVirtual: null,
     createdAt: agora,

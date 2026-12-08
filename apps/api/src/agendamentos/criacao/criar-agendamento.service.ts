@@ -35,7 +35,7 @@ const FORMATO_DATA_RECIFE = new Intl.DateTimeFormat('pt-BR', {
 });
 
 /** Erro 400 no formato ProblemDetails com o campo em `errors`. */
-function erroDeCampo(campo: string, mensagem: string): BadRequestException {
+export function erroDeCampo(campo: string, mensagem: string): BadRequestException {
   return new BadRequestException({ message: mensagem, errors: { [campo]: [mensagem] } });
 }
 

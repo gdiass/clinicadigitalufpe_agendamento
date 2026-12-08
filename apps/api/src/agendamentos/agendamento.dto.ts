@@ -126,6 +126,12 @@ export class AgendamentoDto {
   @ApiProperty({ description: 'Agendamento original, quando este veio de uma remarcação', nullable: true, type: String })
   agendamentoOrigemId!: string | null;
 
+  @ApiProperty({ description: 'Encaixe fora dos slots livres (US-13)' })
+  encaixe!: boolean;
+
+  @ApiProperty({ description: 'Quem autorizou o encaixe; null quando não é encaixe', nullable: true, type: String })
+  encaixeAutorizadoPor!: string | null;
+
   @ApiProperty({ description: 'Trocas de estado em ordem cronológica', type: [HistoricoStatusDto] })
   historico!: HistoricoStatusDto[];
 

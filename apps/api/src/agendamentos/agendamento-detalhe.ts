@@ -45,6 +45,8 @@ export function paraAgendamentoDto(agendamento: AgendamentoDetalhado): Agendamen
     motivoCancelamento: agendamento.motivoCancelamento,
     canceladoPorId: agendamento.canceladoPorId,
     agendamentoOrigemId: agendamento.agendamentoOrigemId,
+    encaixe: agendamento.encaixe,
+    encaixeAutorizadoPor: agendamento.encaixeAutorizadoPor,
     historico: agendamento.historicoStatus.map((registro) => ({
       id: registro.id,
       statusAnterior: registro.statusAnterior,
