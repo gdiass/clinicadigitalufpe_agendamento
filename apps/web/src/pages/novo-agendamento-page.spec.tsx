@@ -144,7 +144,12 @@ describe('NovoAgendamentoPage (T03)', () => {
   it('agenda presencial pela API com slot, paciente, tipo, modalidade e motivo', async () => {
     vi.mocked(criarAgendamentoControllerCriar).mockResolvedValue({
       status: 201,
-      data: agendamentoDeTeste({ id: 'ag-novo', status: 'AGENDADO', modalidade: 'PRESENCIAL' }),
+      data: agendamentoDeTeste({
+        id: 'ag-novo',
+        status: 'AGENDADO',
+        modalidade: 'PRESENCIAL',
+        paciente: { id: LUANA },
+      }),
       headers: new Headers(),
     });
     renderizar();
@@ -166,7 +171,7 @@ describe('NovoAgendamentoPage (T03)', () => {
       }),
     );
     const sucesso = await screen.findByRole('status');
-    expect(sucesso).toHaveTextContent('Agendamento criado para Carlos Souza Teste');
+    expect(sucesso).toHaveTextContent('Agendamento criado para Luana Teste Silva');
     expect(within(sucesso).getByRole('link', { name: 'Ver agendamento' })).toHaveAttribute('href', '/schedules/appointments/ag-novo');
     expect(within(sucesso).queryByRole('link', { name: /sala virtual/ })).not.toBeInTheDocument();
   });
