@@ -12,6 +12,7 @@ import {
 import type { AgendamentoDto } from '@/lib/api-client/models';
 import { ACOES_DO_DETALHE, type AcaoDoDetalhe } from './acoes';
 import { aplicarNaAgenda } from './cache-da-agenda';
+import { LinkSalaVirtual, salaVirtualAberta } from './sala-virtual';
 import './agendamento-detalhe-page.css';
 import {
   formatarData,
@@ -24,6 +25,7 @@ import {
   textoTipoAtendimento,
   varianteStatus,
 } from './formatacao';
+import { usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
 
 export function chaveDoAgendamento(id: string) {
   return ['agendamento', id] as const;
@@ -64,6 +66,15 @@ function DadosDoAgendamento({
         <Campo rotulo="Serviço">{nomeServico}</Campo>
         <Campo rotulo="Tipo">{textoTipoAtendimento(agendamento.tipoAtendimento)}</Campo>
         <Campo rotulo="Modalidade">{textoModalidade(agendamento.modalidade)}</Campo>
+        {agendamento.salaVirtual && (
+          <Campo rotulo="Sala virtual (Telessaúde)">
+            {salaVirtualAberta(agendamento.status) ? (
+              <LinkSalaVirtual link={agendamento.salaVirtual.link} />
+            ) : (
+              <span>Sala encerrada ({textoStatus(agendamento.status)}).</span>
+            )}
+          </Campo>
+        )}
         {agendamento.motivo && <Campo rotulo="Motivo">{agendamento.motivo}</Campo>}
         {agendamento.chegadaEm && <Campo rotulo="Chegada">{formatarDataHora(agendamento.chegadaEm)}</Campo>}
         {agendamento.inicioAtendimentoEm && (
@@ -151,6 +162,7 @@ function AreaDeAcoes({
 
 /** T05 — Detalhe do agendamento: estado, dados, histórico e as ações liberadas pelo estado. */
 export function AgendamentoDetalhePage({ acoes = ACOES_DO_DETALHE }: { acoes?: AcaoDoDetalhe[] }) {
+  usePacientesDoCadastro(); // nomes dos pacientes do Cadastro, inclusive os recém-cadastrados
   const { id = '' } = useParams();
   const queryClient = useQueryClient();
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -236,6 +248,7 @@ export function AgendamentoDetalhePage({ acoes = ACOES_DO_DETALHE }: { acoes?: A
           <h1 className="t05-titulo">{nomePaciente(agendamento.paciente.id)}</h1>
           <p className="t05-subtitulo">
             {formatarData(agendamento.inicio)}, às {formatarHora(agendamento.inicio)}
+            {agendamento.modalidade === 'REMOTO' && ' · atendimento remoto'}
           </p>
         </div>
         <Badge

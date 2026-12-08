@@ -10,7 +10,8 @@ import type {
   AgendaControllerObterParams,
   AgendaDoDiaDto,
   AgendamentoDto,
-  CadastroControllerBuscarPacientesParams,
+  CadastrarPacienteDto,
+  CadastroControllerListarPacientesParams,
   CancelarAgendamentoDto,
   ClinicaDto,
   ConflitoAoAgendarProblemDto,
@@ -502,8 +503,8 @@ export const getCriarAgendamentoControllerCriarUrl = () => {
 }
 
 /**
- * Marca o paciente no slot escolhido. Profissional, serviço, clínica, modalidade e horário vêm do slot. O agendamento nasce AGENDADO, com o usuário do Shell como responsável no histórico.
- * @summary Agendar atendimento em horário livre (US-03)
+ * Marca o paciente no slot escolhido. Profissional, serviço, clínica, modalidade e horário vêm do slot. Se o corpo trouxer modalidade, ela precisa ser a que o horário oferece. No REMOTO, o Telessaúde cria a sala virtual e o link sai em salaVirtual. O agendamento nasce AGENDADO, com o usuário do Shell como responsável no histórico.
+ * @summary Agendar atendimento em horário livre (US-03, US-10)
  */
 export const criarAgendamentoControllerCriar = async (criarAgendamentoDto: CriarAgendamentoDto, options?: Parameters<typeof customFetch>[1]): Promise<criarAgendamentoControllerCriarResponse> => {
 
@@ -897,6 +898,135 @@ return customFetch<cancelarAgendamentoControllerCancelarResponse>(getCancelarAge
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(cancelarAgendamentoDto)
+  }
+);}
+
+
+
+export type cadastroControllerListarPacientesResponse200 = {
+  data: PacienteDto[]
+  status: 200
+}
+
+export type cadastroControllerListarPacientesResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type cadastroControllerListarPacientesResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type cadastroControllerListarPacientesResponse501 = {
+  data: ProblemDetailsDto
+  status: 501
+}
+
+export type cadastroControllerListarPacientesResponseSuccess = (cadastroControllerListarPacientesResponse200) & {
+  headers: Headers;
+};
+export type cadastroControllerListarPacientesResponseError = (cadastroControllerListarPacientesResponse400 | cadastroControllerListarPacientesResponse401 | cadastroControllerListarPacientesResponse501) & {
+  headers: Headers;
+};
+
+export type cadastroControllerListarPacientesResponse = (cadastroControllerListarPacientesResponseSuccess | cadastroControllerListarPacientesResponseError)
+
+export const getCadastroControllerListarPacientesUrl = (params?: CadastroControllerListarPacientesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cadastro/pacientes?${stringifiedParams}` : `/api/v1/cadastro/pacientes`
+}
+
+/**
+ * Lista os pacientes do Cadastro, para a recepção escolher no Novo agendamento (T03). Com `busca`, filtra pela parte do nome (nome de exibição ou nome civil).
+ * @summary Listar ou buscar pacientes
+ */
+export const cadastroControllerListarPacientes = async (params?: CadastroControllerListarPacientesParams, options?: Parameters<typeof customFetch>[1]): Promise<cadastroControllerListarPacientesResponse> => {
+
+  return customFetch<cadastroControllerListarPacientesResponse>(getCadastroControllerListarPacientesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cadastroControllerCadastrarPacienteResponse201 = {
+  data: PacienteDto
+  status: 201
+}
+
+export type cadastroControllerCadastrarPacienteResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type cadastroControllerCadastrarPacienteResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type cadastroControllerCadastrarPacienteResponse501 = {
+  data: ProblemDetailsDto
+  status: 501
+}
+
+export type cadastroControllerCadastrarPacienteResponseSuccess = (cadastroControllerCadastrarPacienteResponse201) & {
+  headers: Headers;
+};
+export type cadastroControllerCadastrarPacienteResponseError = (cadastroControllerCadastrarPacienteResponse400 | cadastroControllerCadastrarPacienteResponse401 | cadastroControllerCadastrarPacienteResponse501) & {
+  headers: Headers;
+};
+
+export type cadastroControllerCadastrarPacienteResponse = (cadastroControllerCadastrarPacienteResponseSuccess | cadastroControllerCadastrarPacienteResponseError)
+
+export const getCadastroControllerCadastrarPacienteUrl = () => {
+
+
+
+
+  return `/api/v1/cadastro/pacientes`
+}
+
+/**
+ * Cadastro rápido de paciente pela recepção. No modo simulado (CADASTRO_PROVIDER=mock) o paciente fica em memória e some quando a API reinicia. [VALIDAR COM TIME 01] contrato do Cadastro real.
+ * @summary Cadastrar paciente
+ */
+export const cadastroControllerCadastrarPaciente = async (cadastrarPacienteDto: CadastrarPacienteDto, options?: Parameters<typeof customFetch>[1]): Promise<cadastroControllerCadastrarPacienteResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<cadastroControllerCadastrarPacienteResponse>(getCadastroControllerCadastrarPacienteUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(cadastrarPacienteDto)
   }
 );}
 

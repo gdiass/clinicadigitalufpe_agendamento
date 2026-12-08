@@ -467,3 +467,36 @@
     min-width: calc(100vw - 24px);
   }
 }
+
+
+.pacientes-toast-link {
+  font-weight: 700;
+  color: var(--brand-text, #331549);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+.paciente-agendar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--brand-text, #331549);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.paciente-agendar svg {
+  width: 16px;
+  height: 16px;
+}
+
+.paciente-exemplo {
+  margin: 12px 0 0;
+  color: var(--muted, #6b6b6b);
+  font-size: 12px;
+  font-style: italic;
+}

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Modalidade, Prisma, StatusAgendamento, TipoAtendimento } from '@prisma/client';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { STATUS_QUE_LIBERAM_SLOT } from '../src/agendamentos/ocupacao-slot';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { criarAppE2E, USUARIO_E2E } from './app-e2e';
@@ -568,6 +568,42 @@ describe('Agendamentos (e2e) — POST /agendamentos (US-03)', () => {
       for (const status of [StatusAgendamento.CANCELADO, StatusAgendamento.REMARCADO]) {
         await expect(prisma.agendamento.create({ data: { ...dados, status } })).resolves.toBeDefined();
       }
+    });
+  });
+
+  describe('horário que já passou', () => {
+    it('recusa com 409 HORARIO_JA_PASSOU e não cria o agendamento', async () => {
+      const ontem = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Recife' }).format(new Date(Date.now() - 24 * 60 * 60 * 1000));
+      const { profissionalId, slots } = await criarAgenda(ontem, '08:00', '08:30');
+
+      const resposta = await request(app.getHttpServer())
+        .post(ROTA)
+        .send({ slotId: slots['08:00'].id, pacienteId: PAC_CARLOS_ID, tipoAtendimento: TipoAtendimento.CONSULTA })
+        .expect(409);
+
+      expect(resposta.body).toMatchObject({ code: 'HORARIO_JA_PASSOU', detail: 'Este horário já passou. Escolha um horário futuro.' });
+      expect(await prisma.agendamento.count({ where: { profissionalId } })).toBe(0);
+    });
+
+    it('recusa também o slot que começa exatamente agora (o limite conta como já passou)', async () => {
+      const daquiA30Dias = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Recife' }).format(
+        new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+      );
+      const { profissionalId, slots } = await criarAgenda(daquiA30Dias, '08:00', '08:30');
+
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date(slots['08:00'].inicio));
+      try {
+        const resposta = await request(app.getHttpServer())
+          .post(ROTA)
+          .send({ slotId: slots['08:00'].id, pacienteId: PAC_CARLOS_ID, tipoAtendimento: TipoAtendimento.CONSULTA })
+          .expect(409);
+
+        expect(resposta.body).toMatchObject({ code: 'HORARIO_JA_PASSOU' });
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(await prisma.agendamento.count({ where: { profissionalId } })).toBe(0);
     });
   });
 });

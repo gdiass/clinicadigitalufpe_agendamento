@@ -8,6 +8,7 @@ import { AgendamentoDetalhePage } from './agendamento-detalhe-page';
 import { agendamentoDeTeste, ID_DE_TESTE as ID } from './agendamento-de-teste';
 
 vi.mock('@/lib/api-client', () => ({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
   agendamentosControllerObter: vi.fn(),
   cadastroControllerListarProfissionais: vi.fn().mockResolvedValue({
     status: 200,
@@ -169,5 +170,47 @@ describe('AgendamentoDetalhePage (T05)', () => {
 
     expect(await screen.findByLabelText('Estado: Remarcado')).toBeInTheDocument();
     expect(screen.queryByText('Chegada registrada às 08:50.')).not.toBeInTheDocument();
+  });
+
+  describe('atendimento remoto (US-10)', () => {
+    it('mostra a modalidade Remoto e o link da sala virtual, que abre em nova aba', async () => {
+      vi.mocked(agendamentosControllerObter).mockResolvedValue({
+        status: 200,
+        data: agendamentoDeTeste({ modalidade: 'REMOTO', salaVirtual: { id: 'sala-1', link: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1' } }),
+        headers: new Headers(),
+      });
+      renderizar();
+
+      expect(await screen.findByText(/atendimento remoto/)).toBeInTheDocument();
+      expect(screen.getByText('Remoto')).toBeInTheDocument();
+      const link = screen.getByRole('link', { name: /Entrar na sala virtual/ });
+      expect(link).toHaveAttribute('href', 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1');
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
+    it.each(['REALIZADO', 'CANCELADO', 'FALTOU'] as const)('agendamento %s não oferece entrar na sala', async (status) => {
+      vi.mocked(agendamentosControllerObter).mockResolvedValue({
+        status: 200,
+        data: agendamentoDeTeste({
+          status,
+          modalidade: 'REMOTO',
+          salaVirtual: { id: 'sala-1', link: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1' },
+        }),
+        headers: new Headers(),
+      });
+      renderizar();
+
+      expect(await screen.findByText(/Sala encerrada/)).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /Entrar na sala virtual/ })).not.toBeInTheDocument();
+    });
+
+    it('presencial não mostra sala virtual', async () => {
+      renderizar();
+
+      expect(await screen.findByText('Presencial')).toBeInTheDocument();
+      expect(screen.queryByRole('link', { name: /sala virtual/ })).not.toBeInTheDocument();
+      expect(screen.queryByText(/atendimento remoto/)).not.toBeInTheDocument();
+    });
   });
 });

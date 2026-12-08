@@ -10,7 +10,7 @@ export default defineConfig({
     tailwindcss(),
     react(),
     federation({
-      name: 'categoriesMfe',
+      name: 'schedulesMfe',
       filename: 'remoteEntry.js',
       exposes: {
         './App': './src/App.tsx',

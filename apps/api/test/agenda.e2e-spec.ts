@@ -172,6 +172,7 @@ describe('Agenda do dia (e2e) — US-12 Visualizar agenda do dia do profissional
           status: 'AGENDADO',
           paciente: { id: PAC_CARLOS_ID },
           tipoAtendimento: 'CONSULTA',
+          linkSalaVirtual: null,
         },
       });
       expect(horarios[2]).toMatchObject({ slotId: slotFisio0900, agendamento: null });

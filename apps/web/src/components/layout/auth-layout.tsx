@@ -6,7 +6,14 @@ export function AuthLayout() {
     typeof document !== 'undefined' && Boolean(document.getElementById('main'));
 
   if (insideShell) {
-    return <Outlet />;
+    // Dentro do Shell o seletor de perfil também aparece (só em desenvolvimento), para
+    // trocar entre Recepção e Profissional sem abrir o console do navegador.
+    return (
+      <>
+        <DevProfileSelector className="mb-4 rounded-lg border" />
+        <Outlet />
+      </>
+    );
   }
 
   return (

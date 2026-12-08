@@ -172,12 +172,14 @@ Um slot está **ocupado** quando tem agendamento fora de `CANCELADO` e `REMARCAD
 
 A **agenda do dia** (`GET /api/v1/agenda`, `apps/api/src/agenda/`) junta as duas tabelas: cada slot livre vira uma linha sem agendamento e cada agendamento do dia (pelo `inicio`, de 00:00 a 24:00 de Recife) vira uma linha com o estado, inclusive encaixes (`slotId` null) e cancelados/remarcados, cujo slot aparece também como livre. `temDisponibilidade` diz se há disponibilidade no dia para os filtros. Índices: `disponibilidades (data, profissional_id)` e `agendamentos (inicio)`, porque a recepção consulta o dia sem filtrar profissional.
 
-A **criação de agendamento** (`POST /api/v1/agendamentos`, US-03, `apps/api/src/agendamentos/criacao/`) recebe `slotId`, `pacienteId`, `tipoAtendimento` e, opcionais, `motivo` e `origemDemanda`. Profissional, serviço, clínica, modalidade e horário vêm do slot. O paciente é conferido no Cadastro. O agendamento nasce `AGENDADO` com o primeiro registro do histórico. Na transação, a criação trava a agenda do profissional e depois a do paciente (`travas-da-agenda.ts`, `pg_advisory_xact_lock`, sempre nessa ordem) e confere os dois conflitos (`409`, campo `code`):
+A **criação de agendamento** (`POST /api/v1/agendamentos`, US-03, `apps/api/src/agendamentos/criacao/`) recebe `slotId`, `pacienteId`, `tipoAtendimento` e, opcionais, `motivo` e `origemDemanda`. Profissional, serviço, clínica, modalidade e horário vêm do slot. O paciente é conferido no Cadastro. O agendamento nasce `AGENDADO` com o primeiro registro do histórico. Antes de abrir a transação, a criação recusa o slot que já começou (`409`, `HORARIO_JA_PASSOU`; o slot que começa exatamente agora também conta como passado). Na transação, a criação trava a agenda do profissional e depois a do paciente (`travas-da-agenda.ts`, `pg_advisory_xact_lock`, sempre nessa ordem) e confere os dois conflitos (`409`, campo `code`):
 
-- `HORARIO_INDISPONIVEL`: o slot já tem agendamento ativo. Traz `proximosHorariosLivres` (até 3 slots livres seguintes do mesmo profissional e serviço).
+- `HORARIO_INDISPONIVEL`: o slot já tem agendamento ativo. Traz `proximosHorariosLivres` (até 3 slots livres seguintes do mesmo profissional, serviço e modalidade).
 - `CONFLITO_PACIENTE`: o paciente tem agendamento ativo que se sobrepõe ao horário, com qualquer profissional. Traz `agendamentoConflitante`.
 
 Quem criar agendamento por outro caminho (remarcação, encaixe) deve usar as mesmas travas, na mesma ordem.
+
+O **atendimento remoto** (US-10, DS-48/DS-49) usa a mesma rota. A modalidade é a da disponibilidade do slot: o corpo pode trazer `modalidade`, e se ela não for a que o horário oferece a API responde `400` com o campo em `errors.modalidade` ("Este horário não oferece atendimento remoto." ou "... presencial."), sem criar nada. No `REMOTO`, depois das checagens de conflito e ainda na transação, a API pede a sala ao **Telessaúde** (`apps/api/src/telessaude/`, interface `TelessaudeProvider`, escolhida por `TELESSAUDE_PROVIDER`; hoje só existe `mock`, que gera `https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-<id do agendamento>`). A sala fica em `agendamentos.sala_virtual_id` e `agendamentos.link_sala_virtual` (migration `20261129_agendamento_sala_virtual`, com o `CHECK agendamentos_sala_virtual_completa`: os dois juntos ou nenhum) e sai em `AgendamentoDto.salaVirtual` (`{ id, link }` ou `null`) e em `agenda.horarios[].agendamento.linkSalaVirtual`. No remoto, a chegada (`POST .../chegada`) representa a entrada do paciente na sessão [VALIDAR com o Time 08 se ela virá automática do Telessaúde].
 
 ---
 
@@ -207,6 +209,8 @@ Quem criar agendamento por outro caminho (remarcação, encaixe) deve usar as me
 | `DELETE`| `/api/v1/tasks/:id` | Sessão + CSRF | `USER` | Remoção lógica (*soft delete*) da tarefa |
 | `POST` | `/api/v1/disponibilidades` | Shell (`ShellAuthGuard`) | `USER` | Cadastra a disponibilidade do profissional e gera os slots (US-01) |
 | `GET` | `/api/v1/disponibilidades` | Shell (`ShellAuthGuard`) | `USER` | Lista disponibilidades com slots livres/ocupados, por profissional e período |
+| `GET` | `/api/v1/cadastro/pacientes` | Shell (`ShellAuthGuard`) | `USER` | Lista ou busca (`?busca=`) os pacientes do Cadastro para o Novo agendamento (T03) |
+| `POST` | `/api/v1/cadastro/pacientes` | Shell (`ShellAuthGuard`) | `USER` | Cadastro rápido de paciente pela recepção; no modo `mock` fica em memória até a API reiniciar [VALIDAR COM TIME 01] |
 | `GET` | `/api/v1/cadastro/profissionais` | Shell (`ShellAuthGuard`) | `USER` | Lista os profissionais do Cadastro (filtros das telas da Agenda, DS-63) |
 | `GET` | `/api/v1/cadastro/servicos` | Shell (`ShellAuthGuard`) | `USER` | Lista os serviços do Cadastro (filtros das telas da Agenda, DS-63) |
 | `GET` | `/api/v1/cadastro/clinicas` | Shell (`ShellAuthGuard`) | `USER` | Lista as clínicas do Cadastro (filtros das telas da Agenda, DS-63) | 

@@ -1,7 +1,7 @@
-import { Controller, Get, Inject, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ProblemDetailsDto } from '../common/dto/problem-details.dto';
-import { BuscarPacientesQueryDto, ClinicaDto, PacienteDto, ProfissionalDto, ServicoDto } from './cadastro.dto';
+import { BuscarPacientesQueryDto, CadastrarPacienteDto, ClinicaDto, PacienteDto, ProfissionalDto, ServicoDto } from './cadastro.dto';
 import { CADASTRO_PROVIDER_TOKEN } from './cadastro.provider';
 import type { CadastroProvider } from './cadastro.provider';
 
@@ -12,6 +12,35 @@ export class CadastroController {
     @Inject(CADASTRO_PROVIDER_TOKEN)
     private readonly cadastro: CadastroProvider,
   ) {}
+  
+  @Get('pacientes')
+  @ApiOperation({
+    summary: 'Pesquisar pacientes (US-02)',
+    description: 'Busca pacientes no Cadastro por parte do nome ou pelo número do CNS. Devolve lista vazia quando ninguém combina. A Agenda não cria paciente.',
+  })
+  @ApiResponse({ status: 200, description: 'Pacientes encontrados (lista vazia se nenhum combina)', type: PacienteDto, isArray: true })
+  @ApiResponse({ status: 400, description: 'Termo ausente ou curto demais', type: ProblemDetailsDto })
+  @ApiResponse({ status: 401, description: 'Não autenticado', type: ProblemDetailsDto })
+  @ApiResponse({ status: 501, description: 'Integração com o Cadastro ainda não implementada (CADASTRO_PROVIDER=http)', type: ProblemDetailsDto })
+  async buscarPacientes(@Query() query: BuscarPacientesQueryDto): Promise<PacienteDto[]> {
+    return this.cadastro.buscarPacientes(query.termo);
+  }
+
+  @Post('pacientes')
+  @HttpCode(201)
+  @ApiOperation({
+    summary: 'Cadastrar paciente',
+    description:
+      'Cadastro rápido de paciente pela recepção. No modo simulado (CADASTRO_PROVIDER=mock) o paciente ' +
+      'fica em memória e some quando a API reinicia. [VALIDAR COM TIME 01] contrato do Cadastro real.',
+  })
+  @ApiResponse({ status: 201, description: 'Paciente cadastrado', type: PacienteDto })
+  @ApiResponse({ status: 400, description: 'Dados inválidos', type: ProblemDetailsDto })
+  @ApiResponse({ status: 401, description: 'Não autenticado', type: ProblemDetailsDto })
+  @ApiResponse({ status: 501, description: 'Integração com o Cadastro ainda não implementada (CADASTRO_PROVIDER=http)', type: ProblemDetailsDto })
+  async cadastrarPaciente(@Body() dto: CadastrarPacienteDto): Promise<PacienteDto> {
+    return this.cadastro.cadastrarPaciente(dto);
+  }
 
   @Get('profissionais')
   @ApiOperation({
@@ -47,18 +76,5 @@ export class CadastroController {
   @ApiResponse({ status: 501, description: 'Integração com o Cadastro ainda não implementada (CADASTRO_PROVIDER=http)', type: ProblemDetailsDto })
   async listarClinicas(): Promise<ClinicaDto[]> {
     return this.cadastro.listarClinicas();
-  }
-
-  @Get('pacientes')
-  @ApiOperation({
-    summary: 'Pesquisar pacientes (US-02)',
-    description: 'Busca pacientes no Cadastro por parte do nome ou pelo número do CNS. Devolve lista vazia quando ninguém combina. A Agenda não cria paciente.',
-  })
-  @ApiResponse({ status: 200, description: 'Pacientes encontrados (lista vazia se nenhum combina)', type: PacienteDto, isArray: true })
-  @ApiResponse({ status: 400, description: 'Termo ausente ou curto demais', type: ProblemDetailsDto })
-  @ApiResponse({ status: 401, description: 'Não autenticado', type: ProblemDetailsDto })
-  @ApiResponse({ status: 501, description: 'Integração com o Cadastro ainda não implementada (CADASTRO_PROVIDER=http)', type: ProblemDetailsDto })
-  async buscarPacientes(@Query() query: BuscarPacientesQueryDto): Promise<PacienteDto[]> {
-    return this.cadastro.buscarPacientes(query.termo);
   }
 }

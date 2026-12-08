@@ -30,6 +30,8 @@ function agendamentoConfirmado(extra: Partial<AgendamentoDetalhado> = {}): Agend
     motivoCancelamento: null,
     canceladoPorId: null,
     agendamentoOrigemId: null,
+    salaVirtualId: null,
+    linkSalaVirtual: null,
     createdAt: new Date('2026-10-01T12:00:00.000Z'),
     updatedAt: new Date('2026-10-02T12:00:00.000Z'),
     slot: {
@@ -95,6 +97,7 @@ describe('paraAgendamentoDto', () => {
       motivoCancelamento: null,
       canceladoPorId: null,
       agendamentoOrigemId: null,
+      salaVirtual: null,
       historico: [
         {
           id: '00000000-0000-4000-a000-000000000301',
@@ -116,6 +119,23 @@ describe('paraAgendamentoDto', () => {
       createdAt: '2026-10-01T12:00:00.000Z',
       updatedAt: '2026-10-02T12:00:00.000Z',
     });
+  });
+
+  it('remoto devolve a sala virtual com id e link (US-10)', () => {
+    const dto = paraAgendamentoDto(
+      agendamentoConfirmado({
+        modalidade: Modalidade.REMOTO,
+        salaVirtualId: 'sala-1',
+        linkSalaVirtual: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1',
+      }),
+    );
+    expect(dto.modalidade).toBe(Modalidade.REMOTO);
+    expect(dto.salaVirtual).toEqual({ id: 'sala-1', link: 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-1' });
+  });
+
+  it('devolve salaVirtual null quando falta o id ou o link da sala', () => {
+    expect(paraAgendamentoDto(agendamentoConfirmado({ salaVirtualId: 'sala-1' })).salaVirtual).toBeNull();
+    expect(paraAgendamentoDto(agendamentoConfirmado({ linkSalaVirtual: 'https://x.test/s' })).salaVirtual).toBeNull();
   });
 
   it('devolve slot null quando o agendamento não ocupa slot (encaixe)', () => {

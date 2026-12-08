@@ -2,6 +2,7 @@ import { Injectable, NotImplementedException } from '@nestjs/common';
 import {
   CadastroProvider,
   Clinica,
+  NovoPaciente,
   Paciente,
   Profissional,
   Servico,
@@ -21,6 +22,14 @@ export class CadastroHttpProvider implements CadastroProvider {
   }
 
   obterPaciente(_id: string): Promise<Paciente | null> {
+    return this.naoImplementado();
+  }
+
+  listarPacientes(): Promise<Paciente[]> {
+    return this.naoImplementado();
+  }
+
+  cadastrarPaciente(_dados: NovoPaciente): Promise<Paciente> {
     return this.naoImplementado();
   }
 

@@ -1,220 +1,264 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, Plus, X } from 'lucide-react';
-import { useSearchParams } from 'react-router-dom';
-import { useBuscaPacientes } from './novo-agendamento/use-busca-pacientes';
+import { useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, X } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  agendaControllerObter,
+  cadastroControllerListarProfissionais,
+  cadastroControllerListarServicos,
+  criarAgendamentoControllerCriar,
+} from '@/lib/api-client';
+import type {
+  AgendamentoDto,
+  ConflitoAoAgendarProblemDto,
+  HorarioDaAgendaDto,
+  Modalidade,
+  TipoAtendimento,
+} from '@/lib/api-client/models';
+import {
+  diaNaClinica,
+  formatarDataCurta,
+  formatarHora,
+  mensagemDoErro,
+  nomePaciente,
+  textoModalidade,
+  textoTipoAtendimento,
+} from './agendamento-detalhe/formatacao';
+import { usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
+import { LinkSalaVirtual } from './agendamento-detalhe/sala-virtual';
+import { useAgora } from './agendamento-detalhe/use-agora';
 import './novo-agendamento-page.css';
 
-interface PacienteOpcao {
-  id: string;
-  nome: string;
-  dataNascimento?: string;
-  cns?: string;
+const TIPOS_DE_ATENDIMENTO: TipoAtendimento[] = ['CONSULTA', 'AVALIACAO', 'PROCEDIMENTO', 'RETORNO'];
+const MODALIDADES: Modalidade[] = ['PRESENCIAL', 'REMOTO'];
+
+/** Mensagem da US-10 quando o horário não oferece a modalidade escolhida (a mesma que a API devolve). */
+export const MENSAGEM_MODALIDADE_INDISPONIVEL: Record<Modalidade, string> = {
+  REMOTO: 'Este horário não oferece atendimento remoto.',
+  PRESENCIAL: 'Este horário não oferece atendimento presencial.',
+};
+
+type Feedback =
+  | { tipo: 'sucesso'; agendamento: AgendamentoDto }
+  | { tipo: 'erro'; mensagem: string; sugestoes?: ConflitoAoAgendarProblemDto['proximosHorariosLivres'] }
+  | null;
+
+/** Horário com slot: pode ser marcado (livre) ou já está ocupado por um agendamento ativo. */
+type HorarioComSlot = HorarioDaAgendaDto & { slotId: string };
+
+const STATUS_QUE_LIBERAM_SLOT = ['CANCELADO', 'REMARCADO'];
+
+function ocupaOSlot(horario: HorarioDaAgendaDto): boolean {
+  return horario.agendamento !== null && !STATUS_QUE_LIBERAM_SLOT.includes(horario.agendamento.status);
 }
 
-interface ProfissionalOpcao {
-  id: string;
-  nome: string;
-  servico: string;
-  duracaoMinutos: number;
-  grade: string[];
+function ehModalidade(valor: string | null): valor is Modalidade {
+  return valor === 'PRESENCIAL' || valor === 'REMOTO';
 }
 
-const PROFISSIONAIS_DEMO: ProfissionalOpcao[] = [
-  {
-    id: 'demo-camila',
-    nome: 'Dra. Camila',
-    servico: 'Fisioterapia',
-    duracaoMinutos: 60,
-    grade: ['08:00', '09:00', '10:00', '11:00'],
-  },
-  {
-    id: 'demo-rafael',
-    nome: 'Dr. Rafael',
-    servico: 'Nutrição',
-    duracaoMinutos: 30,
-    grade: [
-      '08:00',
-      '08:30',
-      '09:00',
-      '09:30',
-      '10:00',
-      '10:30',
-      '11:00',
-      '11:30',
-      '13:00',
-      '13:30',
-      '14:00',
-      '14:30',
-      '15:00',
-      '15:30',
-      '16:00',
-      '16:30',
-    ],
-  },
-];
-
-const DATA_DEMO = '2026-10-02';
-const TERMO_MINIMO = 2;
-
-function formatarHora(iso: string) {
-  return new Intl.DateTimeFormat('pt-BR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'America/Recife',
-  }).format(new Date(iso));
+/** AAAA-MM-DD de um dia que existe no calendário (o `?data=` da URL pode vir com qualquer coisa). */
+export function ehDataValida(valor: string | null): valor is string {
+  if (!valor || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const [ano, mes, dia] = valor.split('-').map(Number);
+  const data = new Date(Date.UTC(ano, mes - 1, dia));
+  return data.getUTCFullYear() === ano && data.getUTCMonth() === mes - 1 && data.getUTCDate() === dia;
 }
 
-function formatarData(dataIso?: string) {
-  if (!dataIso) return 'não informada';
-  const [ano, mes, dia] = dataIso.split('-');
-  return `${dia}/${mes}/${ano}`;
-}
-
-function abrirCalendario(input: HTMLInputElement) {
-  const calendario = input as HTMLInputElement & { showPicker?: () => void };
-  try {
-    calendario.showPicker?.();
-  } catch {
-    input.focus();
+/**
+ * Uma linha por slot da agenda do dia: o livre aparece como livre e o ocupado como ocupado.
+ * Um slot com agendamento cancelado ou remarcado aparece só uma vez, como livre.
+ */
+function slotsDoDia(horarios: HorarioDaAgendaDto[]): { horario: HorarioComSlot; ocupado: boolean }[] {
+  const porSlot = new Map<string, { horario: HorarioComSlot; ocupado: boolean }>();
+  for (const horario of horarios) {
+    if (!horario.slotId) continue; // encaixe não tem slot para marcar
+    const ocupado = ocupaOSlot(horario);
+    const atual = porSlot.get(horario.slotId);
+    if (!atual || ocupado) porSlot.set(horario.slotId, { horario: horario as HorarioComSlot, ocupado });
   }
+  return [...porSlot.values()].sort((a, b) => a.horario.inicio.localeCompare(b.horario.inicio));
 }
 
+/** T03 — Novo agendamento: paciente, profissional, data, modalidade e horário livre (US-03, US-10). */
 export function NovoAgendamentoPage() {
   const [searchParams] = useSearchParams();
+  const queryClient = useQueryClient();
 
-  const [termoBusca, setTermoBusca] = useState('');
-  const [pacienteEscolhido, setPacienteEscolhido] = useState<PacienteOpcao | null>(null);
-  const busca = useBuscaPacientes(termoBusca);
-  const termoCurto =
-    termoBusca.trim().length > 0 && termoBusca.trim().length < TERMO_MINIMO;
-
-  const [profissionalSelecionado, setProfissionalSelecionado] = useState(
-    searchParams.get('profissional') || 'demo-camila',
-  );
-  const [dataAgendamento, setDataAgendamento] = useState(
-    searchParams.get('data') || DATA_DEMO,
-  );
-  const [horarioSelecionado, setHorarioSelecionado] = useState(() => {
-    const hora = searchParams.get('hora');
-    if (!hora) return '';
-    return formatarHora(hora);
+  const [pacienteEscolhido, setPacienteEscolhido] = useState(searchParams.get('paciente') ?? '');
+  const [profissionalEscolhido, setProfissionalEscolhido] = useState(searchParams.get('profissional') ?? '');
+  // Data inválida na URL (ou apagada no campo) faria a tela quebrar ao formatar: cai no dia de hoje.
+  const [data, setData] = useState(() => {
+    const daUrl = searchParams.get('data');
+    return ehDataValida(daUrl) ? daUrl : diaNaClinica(new Date());
   });
-  const [feedback, setFeedback] = useState('');
-  const [mostrarCadastroRapido, setMostrarCadastroRapido] = useState(false);
-  const [nomeCadastroRapido, setNomeCadastroRapido] = useState('');
-  const [nascimentoCadastroRapido, setNascimentoCadastroRapido] = useState('');
-  const [cnsCadastroRapido, setCnsCadastroRapido] = useState('');
-  const [erroCadastroRapido, setErroCadastroRapido] = useState('');
-  const [avisoDemonstracaoVisivel, setAvisoDemonstracaoVisivel] = useState(true);
+  const [modalidade, setModalidade] = useState<Modalidade>(() => {
+    const daUrl = searchParams.get('modalidade');
+    return ehModalidade(daUrl) ? daUrl : 'PRESENCIAL';
+  });
+  const [tipoAtendimento, setTipoAtendimento] = useState<TipoAtendimento>('CONSULTA');
+  const [motivo, setMotivo] = useState('');
+  const [slotEscolhido, setSlotEscolhido] = useState<string | null>(null);
+  const [inicioDaUrl, setInicioDaUrl] = useState(searchParams.get('hora'));
+  const [feedback, setFeedback] = useState<Feedback>(null);
 
-  useEffect(() => {
-    if (!avisoDemonstracaoVisivel) return;
-    const temporizador = window.setTimeout(
-      () => setAvisoDemonstracaoVisivel(false),
-      10_000,
-    );
-    return () => window.clearTimeout(temporizador);
-  }, [avisoDemonstracaoVisivel]);
+  const profissionaisQuery = useQuery({
+    queryKey: ['cadastro', 'profissionais'],
+    queryFn: async () => {
+      const resposta = await cadastroControllerListarProfissionais();
+      if (resposta.status === 200) return resposta.data;
+      throw resposta.data;
+    },
+  });
 
-  useEffect(() => {
-    if (!mostrarCadastroRapido) return;
-    const fecharPorEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMostrarCadastroRapido(false);
-    };
-    window.addEventListener('keydown', fecharPorEscape);
-    return () => window.removeEventListener('keydown', fecharPorEscape);
-  }, [mostrarCadastroRapido]);
+  const servicosQuery = useQuery({
+    queryKey: ['cadastro', 'servicos'],
+    queryFn: async () => {
+      const resposta = await cadastroControllerListarServicos();
+      if (resposta.status === 200) return resposta.data;
+      throw resposta.data;
+    },
+  });
 
-  const profissionaisDisponiveis = PROFISSIONAIS_DEMO;
+  // Pacientes vêm do Cadastro, inclusive os cadastrados agora pela recepção na tela de Pacientes.
+  const pacientesQuery = usePacientesDoCadastro();
+  const pacientes = pacientesQuery.data ?? [];
+  // Sem paciente escolhido, nada é selecionado por conta própria: agendar para o paciente errado é pior que pedir a escolha.
+  const pacienteId = pacientes.some((p) => p.id === pacienteEscolhido) ? pacienteEscolhido : '';
+  const pacienteDaUrlDesconhecido =
+    pacientesQuery.isSuccess && pacienteEscolhido !== '' && pacienteId === '';
+  const nomesRepetidos = new Set(
+    pacientes.map((p) => p.nome).filter((nome, indice, nomes) => nomes.indexOf(nome) !== indice),
+  );
 
-  const profissionalAtual =
-    profissionaisDisponiveis.find(
-      (profissional) => profissional.id === profissionalSelecionado,
-    ) ?? profissionaisDisponiveis[0];
+  const profissionais = profissionaisQuery.data ?? [];
+  // Sem ?profissional= a tela abre na agenda do primeiro da lista; com um id desconhecido, não escolhe ninguém e avisa.
+  const profissionalId = profissionais.some((p) => p.id === profissionalEscolhido)
+    ? profissionalEscolhido
+    : profissionalEscolhido === ''
+      ? (profissionais[0]?.id ?? '')
+      : '';
+  const profissionalDaUrlDesconhecido = profissionaisQuery.isSuccess && profissionalEscolhido !== '' && profissionalId === '';
 
-  const horariosOcupados = useMemo(() => {
-    if (profissionalAtual?.id === 'demo-rafael') {
-      return new Set(['10:00']);
-    }
-    return new Set<string>();
-  }, [profissionalAtual]);
+  const agendaQuery = useQuery({
+    queryKey: ['agenda', data, profissionalId],
+    queryFn: async () => {
+      const resposta = await agendaControllerObter({ data, profissionalId });
+      if (resposta.status === 200) return resposta.data;
+      throw resposta.data;
+    },
+    enabled: Boolean(profissionalId && data),
+  });
 
-  const horarioLivreAtual =
-    horarioSelecionado &&
-    profissionalAtual?.grade.includes(horarioSelecionado) &&
-    !horariosOcupados.has(horarioSelecionado);
+  const slots = useMemo(() => slotsDoDia(agendaQuery.data?.horarios ?? []), [agendaQuery.data]);
+  // Horário que já começou não pode ser marcado (a API recusa com HORARIO_JA_PASSOU).
+  const agora = useAgora();
+  const jaPassou = (horario: HorarioDaAgendaDto) => new Date(horario.inicio).getTime() <= agora.getTime();
 
-  function escolherPaciente(paciente: PacienteOpcao) {
-    setPacienteEscolhido(paciente);
-    setTermoBusca('');
+  // O link "Agendar neste horário" da agenda traz o início do slot em ?hora=; seleciona-o uma vez.
+  const slotDaUrl = inicioDaUrl
+    ? slots.find(({ horario, ocupado }) => !ocupado && !jaPassou(horario) && horario.inicio === inicioDaUrl)
+    : undefined;
+  const slotSelecionadoId = slotEscolhido ?? slotDaUrl?.horario.slotId ?? null;
+  const selecionado = slots.find(
+    ({ horario }) => horario.slotId === slotSelecionadoId && !ocupaOSlot(horario) && !jaPassou(horario),
+  );
+  const modalidadeIncompativel = selecionado ? selecionado.horario.modalidade !== modalidade : false;
+  const ofereceRemoto = slots.some(
+    ({ horario, ocupado }) => !ocupado && !jaPassou(horario) && horario.modalidade === 'REMOTO',
+  );
+
+  const criarMutacao = useMutation({
+    mutationFn: async (): Promise<AgendamentoDto> => {
+      const resposta = await criarAgendamentoControllerCriar({
+        slotId: selecionado!.horario.slotId,
+        pacienteId,
+        tipoAtendimento,
+        modalidade,
+        motivo: motivo.trim() || undefined,
+      });
+      if (resposta.status === 201) return resposta.data;
+      throw resposta.data;
+    },
+    onSuccess: (agendamento) => {
+      setFeedback({ tipo: 'sucesso', agendamento });
+      setSlotEscolhido(null);
+      setInicioDaUrl(null);
+      setMotivo('');
+      void queryClient.invalidateQueries({ queryKey: ['agenda'] });
+    },
+    onError: (erro) => {
+      const problema = erro as Partial<ConflitoAoAgendarProblemDto> | undefined;
+      setFeedback({
+        tipo: 'erro',
+        mensagem: mensagemDoErro(erro, 'Não foi possível criar o agendamento. Tente novamente.'),
+        sugestoes: problema?.proximosHorariosLivres,
+      });
+      void queryClient.invalidateQueries({ queryKey: ['agenda'] });
+    },
+  });
+
+  function trocarHorarioDoFiltro() {
+    setSlotEscolhido(null);
+    setInicioDaUrl(null);
   }
 
-  function confirmarCadastroRapido() {
-    if (!nomeCadastroRapido.trim()) {
-      setErroCadastroRapido('Informe o nome completo do paciente.');
-      return;
-    }
-
-    const novoPaciente: PacienteOpcao = {
-      id: `paciente-${Date.now()}`,
-      nome: nomeCadastroRapido.trim(),
-      dataNascimento: nascimentoCadastroRapido || undefined,
-      cns: cnsCadastroRapido.trim() || undefined,
-    };
-    setPacienteEscolhido(novoPaciente);
-    setMostrarCadastroRapido(false);
-    setNomeCadastroRapido('');
-    setNascimentoCadastroRapido('');
-    setCnsCadastroRapido('');
-    setErroCadastroRapido('');
-  }
-
-  function confirmarAgendamento() {
-    if (!pacienteEscolhido || !profissionalAtual || !horarioLivreAtual) {
-      setFeedback('Selecione paciente, profissional e um horário disponível.');
-      return;
-    }
-    setFeedback(
-      `Agendamento confirmado para ${pacienteEscolhido.nome} às ${horarioSelecionado}.`,
-    );
-  }
+  const podeConfirmar = Boolean(pacienteId && selecionado && !modalidadeIncompativel && !criarMutacao.isPending);
+  const nomeDoServico = (id: string) => servicosQuery.data?.find((s) => s.id === id)?.nome ?? 'Serviço';
 
   return (
     <div className="novo-agendamento-page">
-      {avisoDemonstracaoVisivel && (
-        <div role="alert" className="novo-agendamento-notice">
-          <span aria-hidden="true">i</span>
-          <span>Dados de demonstração carregados. Nenhuma informação é salva após recarregar.</span>
-          <button
-            type="button"
-            aria-label="Fechar aviso"
-            onClick={() => setAvisoDemonstracaoVisivel(false)}
-          >
-            <X aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
       <header className="novo-agendamento-header">
         <div>
           <p className="novo-agendamento-eyebrow">Novo atendimento</p>
           <h1>Novo agendamento</h1>
           <p>A consulta será criada como “Aguardando confirmação”.</p>
         </div>
-        <button
-          type="button"
-          className="novo-agendamento-cadastro"
-          onClick={() => setMostrarCadastroRapido(true)}
-        >
-          <Plus aria-hidden="true" />
-          Cadastro rápido
-        </button>
       </header>
 
-      {feedback && (
+      {feedback?.tipo === 'sucesso' && (
         <div role="status" className="novo-agendamento-feedback">
-          <span>{feedback}</span>
-          <button type="button" aria-label="Fechar mensagem" onClick={() => setFeedback('')}>
+          <div className="novo-agendamento-feedback-conteudo">
+            <span>
+              Agendamento criado para {nomePaciente(feedback.agendamento.paciente.id)} em{' '}
+              {formatarDataCurta(feedback.agendamento.inicio)} às {formatarHora(feedback.agendamento.inicio)} (
+              {textoModalidade(feedback.agendamento.modalidade)}).
+            </span>
+            <span className="novo-agendamento-feedback-acoes">
+              <Link to={`/schedules/appointments/${feedback.agendamento.id}`}>Ver agendamento</Link>
+              {feedback.agendamento.salaVirtual && <LinkSalaVirtual link={feedback.agendamento.salaVirtual.link} />}
+            </span>
+          </div>
+          <button type="button" aria-label="Fechar mensagem" onClick={() => setFeedback(null)}>
+            <X aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      {feedback?.tipo === 'erro' && (
+        <div role="alert" className="novo-agendamento-feedback novo-agendamento-feedback-erro">
+          <div className="novo-agendamento-feedback-conteudo">
+            <span>{feedback.mensagem}</span>
+            {feedback.sugestoes && feedback.sugestoes.length > 0 && (
+              <span className="novo-agendamento-feedback-acoes">
+                Próximos horários livres:
+                {feedback.sugestoes.map((sugestao) => (
+                  <button
+                    key={sugestao.slotId}
+                    type="button"
+                    className="novo-agendamento-sugestao"
+                    onClick={() => {
+                      setData(diaNaClinica(sugestao.inicio));
+                      setSlotEscolhido(sugestao.slotId);
+                      setFeedback(null);
+                    }}
+                  >
+                    {formatarDataCurta(sugestao.inicio)} {formatarHora(sugestao.inicio)}
+                  </button>
+                ))}
+              </span>
+            )}
+          </div>
+          <button type="button" aria-label="Fechar mensagem" onClick={() => setFeedback(null)}>
             <X aria-hidden="true" />
           </button>
         </div>
@@ -224,90 +268,131 @@ export function NovoAgendamentoPage() {
         <section className="novo-agendamento-card novo-agendamento-dados" aria-labelledby="dados-consulta">
           <h2 id="dados-consulta">1. Dados da consulta</h2>
 
-          {pacienteEscolhido ? (
-            <div className="novo-agendamento-paciente-escolhido">
-              <span className="novo-agendamento-paciente-rotulo">Paciente</span>
-              <strong>{pacienteEscolhido.nome}</strong>
-              <span>
-                Nascimento: {formatarData(pacienteEscolhido.dataNascimento)}
-                {pacienteEscolhido.cns ? ` · CNS ${pacienteEscolhido.cns}` : ''}
-              </span>
-              <button type="button" onClick={() => setPacienteEscolhido(null)}>
-                Trocar paciente
-              </button>
-            </div>
-          ) : (
-            <>
-              <label className="novo-agendamento-field">
-                <span>Paciente</span>
-                <input
-                  type="search"
-                  aria-label="Pesquisar paciente"
-                  placeholder="Nome ou CNS (mínimo 2 caracteres)"
-                  value={termoBusca}
-                  onChange={(event) => setTermoBusca(event.target.value)}
-                />
-              </label>
-
-              {termoCurto && (
-                <p className="novo-agendamento-busca-aviso">
-                  Digite ao menos {TERMO_MINIMO} caracteres para pesquisar.
-                </p>
-              )}
-
-              {busca.buscando && (
-                <p className="novo-agendamento-busca-aviso" role="status">
-                  Pesquisando…
-                </p>
-              )}
-
-              {busca.erro && (
-                <p className="novo-agendamento-busca-erro" role="alert">
-                  Não foi possível pesquisar pacientes. Tente novamente.
-                </p>
-              )}
-
-              {busca.semResultado && (
-                <div className="novo-agendamento-sem-resultado" role="status">
-                  <strong>Nenhum paciente encontrado</strong>
-                  <span>
-                    A Agenda não cria paciente. Procure o módulo de Cadastro para registrar
-                    essa pessoa e depois pesquise de novo.
-                  </span>
-                </div>
-              )}
-
-              {busca.pacientes.length > 0 && (
-                <ul className="novo-agendamento-resultados" aria-label="Pacientes encontrados">
-                  {busca.pacientes.map((paciente) => (
-                    <li key={paciente.id}>
-                      <button type="button" onClick={() => escolherPaciente(paciente)}>
-                        <strong>{paciente.nome}</strong>
-                        <span>
-                          Nascimento: {formatarData(paciente.dataNascimento)}
-                          {paciente.cns ? ` · CNS ${paciente.cns}` : ''}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
-          )}
+          <label className="novo-agendamento-field">
+            <span>Paciente</span>
+            <span className="novo-agendamento-select">
+              <select
+                aria-label="Paciente"
+                value={pacienteId}
+                disabled={pacientes.length === 0}
+                onChange={(event) => setPacienteEscolhido(event.target.value)}
+              >
+                {pacientes.length === 0 ? (
+                  <option value="">
+                    {pacientesQuery.isLoading
+                      ? 'Carregando pacientes...'
+                      : pacientesQuery.isError
+                        ? 'Não foi possível carregar os pacientes'
+                        : 'Nenhum paciente no Cadastro'}
+                  </option>
+                ) : (
+                  <option value="" disabled>
+                    Selecione o paciente
+                  </option>
+                )}
+                {pacientes.map((paciente) => (
+                  <option key={paciente.id} value={paciente.id}>
+                    {/* Homônimos: a data de nascimento distingue quem é quem. */}
+                    {nomesRepetidos.has(paciente.nome)
+                      ? `${paciente.nome} · nasc. ${paciente.dataNascimento.split('-').reverse().join('/')}`
+                      : paciente.nome}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </span>
+            {pacienteDaUrlDesconhecido && (
+              <small role="alert" className="novo-agendamento-alerta">
+                O paciente indicado no link não foi encontrado no Cadastro. Selecione o paciente.
+              </small>
+            )}
+          </label>
 
           <label className="novo-agendamento-field">
             <span>Profissional</span>
             <span className="novo-agendamento-select">
               <select
-                value={profissionalAtual?.id ?? profissionalSelecionado}
+                aria-label="Profissional"
+                value={profissionalId}
+                disabled={profissionais.length === 0}
                 onChange={(event) => {
-                  setProfissionalSelecionado(event.target.value);
-                  setHorarioSelecionado('');
+                  setProfissionalEscolhido(event.target.value);
+                  trocarHorarioDoFiltro();
                 }}
               >
-                {profissionaisDisponiveis.map((profissional) => (
+                {profissionais.length === 0 ? (
+                  <option value="">Carregando profissionais...</option>
+                ) : (
+                  profissionalId === '' && (
+                    <option value="" disabled>
+                      Selecione o profissional
+                    </option>
+                  )
+                )}
+                {profissionais.map((profissional) => (
                   <option key={profissional.id} value={profissional.id}>
-                    {profissional.nome} · {profissional.servico} ({profissional.duracaoMinutos} min)
+                    {profissional.nome}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown aria-hidden="true" />
+            </span>
+            {profissionalDaUrlDesconhecido && (
+              <small role="alert" className="novo-agendamento-alerta">
+                O profissional indicado no link não foi encontrado. Selecione o profissional.
+              </small>
+            )}
+          </label>
+
+          <label className="novo-agendamento-field">
+            <span>Data</span>
+            <input
+              aria-label="Data do novo agendamento"
+              type="date"
+              value={data}
+              onChange={(event) => {
+                // Backspace ou "limpar" do seletor mandam "": mantém o dia atual (como na T01).
+                if (!ehDataValida(event.target.value)) return;
+                setData(event.target.value);
+                trocarHorarioDoFiltro();
+              }}
+            />
+          </label>
+
+          <fieldset className="novo-agendamento-field novo-agendamento-modalidade">
+            <legend>Modalidade</legend>
+            <div role="radiogroup" aria-label="Modalidade" className="novo-agendamento-modalidade-opcoes">
+              {MODALIDADES.map((opcao) => (
+                <label key={opcao} className={opcao === modalidade ? 'ativa' : undefined}>
+                  <input
+                    type="radio"
+                    name="modalidade"
+                    value={opcao}
+                    checked={opcao === modalidade}
+                    onChange={() => setModalidade(opcao)}
+                  />
+                  {textoModalidade(opcao)}
+                </label>
+              ))}
+            </div>
+            {modalidade === 'REMOTO' && (
+              <small className="novo-agendamento-dica">
+                O atendimento acontece na sala virtual do Telessaúde. O link é gerado ao confirmar.
+              </small>
+            )}
+          </fieldset>
+
+          <label className="novo-agendamento-field">
+            <span>Tipo de atendimento</span>
+            <span className="novo-agendamento-select">
+              <select
+                aria-label="Tipo de atendimento"
+                value={tipoAtendimento}
+                onChange={(event) => setTipoAtendimento(event.target.value as TipoAtendimento)}
+              >
+                {TIPOS_DE_ATENDIMENTO.map((tipo) => (
+                  <option key={tipo} value={tipo}>
+                    {textoTipoAtendimento(tipo)}
                   </option>
                 ))}
               </select>
@@ -316,163 +401,90 @@ export function NovoAgendamentoPage() {
           </label>
 
           <label className="novo-agendamento-field">
-            <span>Data</span>
+            <span>Motivo</span>
             <input
-              aria-label="Data do novo agendamento"
-              type="date"
-              value={dataAgendamento}
-              onChange={(event) => {
-                setDataAgendamento(event.target.value);
-                setHorarioSelecionado('');
-              }}
-              onClick={(event) => abrirCalendario(event.currentTarget)}
+              aria-label="Motivo"
+              value={motivo}
+              maxLength={500}
+              placeholder="Opcional"
+              onChange={(event) => setMotivo(event.target.value)}
             />
           </label>
 
-          <aside className="novo-agendamento-regra">
-            <strong>Regra configurável desta clínica</strong>
-            <span>
-              Nutrição: idade máxima de 65 anos. Fisioterapia: sem limite de idade.
-            </span>
-          </aside>
+          {modalidadeIncompativel && (
+            <p role="alert" className="novo-agendamento-alerta">
+              {MENSAGEM_MODALIDADE_INDISPONIVEL[modalidade]}
+            </p>
+          )}
 
           <button
             type="button"
             className="novo-agendamento-confirmar"
-            disabled={!pacienteEscolhido || !profissionalAtual || !horarioLivreAtual}
-            onClick={confirmarAgendamento}
+            disabled={!podeConfirmar}
+            onClick={() => {
+              setFeedback(null);
+              criarMutacao.mutate();
+            }}
           >
-            Confirmar agendamento
+            {criarMutacao.isPending ? 'Agendando...' : 'Confirmar agendamento'}
           </button>
         </section>
 
         <section className="novo-agendamento-card novo-agendamento-horarios" aria-labelledby="horarios-agendamento">
           <h2 id="horarios-agendamento">2. Escolha o horário</h2>
-          {profissionalAtual && (
-            <p>
-              {profissionalAtual.duracaoMinutos === 60
-                ? '08:00 às 12:00'
-                : '08:00 às 12:00'}{' '}
-              · intervalo de {profissionalAtual.duracaoMinutos === 60 ? '12:00 às 13:00' : '12:00 às 13:00'}{' '}
-              indisponível
-            </p>
-          )}
+          <p>
+            Horários da agenda de {formatarDataCurta(`${data}T12:00:00-03:00`)}.
+            {modalidade === 'REMOTO' && !ofereceRemoto && slots.length > 0 && ' Nenhum horário livre remoto neste dia.'}
+          </p>
 
-          <div className="novo-agendamento-slots">
-            {profissionalAtual?.grade.map((hora) => {
-              const ocupado = horariosOcupados.has(hora);
-              const selecionado = horarioSelecionado === hora;
-              return (
-                <button
-                  key={hora}
-                  type="button"
-                  disabled={ocupado}
-                  aria-pressed={selecionado}
-                  className={
-                    selecionado
-                      ? 'novo-agendamento-slot selecionado'
-                      : ocupado
-                        ? 'novo-agendamento-slot ocupado'
-                        : 'novo-agendamento-slot'
-                  }
-                  onClick={() => setHorarioSelecionado(hora)}
-                >
-                  <strong>{hora}</strong>
-                  <span>{ocupado ? '× Ocupado' : selecionado ? '✓ Selecionado' : '✓ Livre'}</span>
-                </button>
-              );
-            })}
-          </div>
+          {agendaQuery.isLoading || profissionaisQuery.isLoading ? (
+            <p className="novo-agendamento-vazio">Carregando horários...</p>
+          ) : agendaQuery.isError || profissionaisQuery.isError ? (
+            <p role="alert" className="novo-agendamento-vazio">
+              Não foi possível carregar os horários.{' '}
+              <button type="button" className="novo-agendamento-sugestao" onClick={() => void agendaQuery.refetch()}>
+                Tentar de novo
+              </button>
+            </p>
+          ) : !profissionalId ? (
+            <p className="novo-agendamento-vazio">Selecione um profissional para ver os horários.</p>
+          ) : slots.length === 0 ? (
+            <p className="novo-agendamento-vazio">Este profissional não tem disponibilidade neste dia.</p>
+          ) : (
+            <div className="novo-agendamento-slots">
+              {slots.map(({ horario, ocupado }) => {
+                const hora = formatarHora(horario.inicio);
+                const ativo = horario.slotId === selecionado?.horario.slotId;
+                const passou = !ocupado && jaPassou(horario);
+                const outraModalidade = horario.modalidade !== modalidade;
+                const classes = ['novo-agendamento-slot'];
+                if (ativo) classes.push('selecionado');
+                else if (ocupado || passou) classes.push('ocupado');
+                else if (outraModalidade) classes.push('outra-modalidade');
+                return (
+                  <button
+                    key={horario.slotId}
+                    type="button"
+                    disabled={ocupado || passou}
+                    aria-pressed={ativo}
+                    aria-label={`${hora} ${textoModalidade(horario.modalidade)} ${ocupado ? 'ocupado' : passou ? 'encerrado' : 'livre'}`}
+                    className={classes.join(' ')}
+                    title={`${nomeDoServico(horario.servico.id)} · ${textoModalidade(horario.modalidade)}`}
+                    onClick={() => {
+                      setSlotEscolhido(horario.slotId);
+                      setInicioDaUrl(null);
+                    }}
+                  >
+                    <strong>{hora}</strong>
+                    <span>{ocupado ? '× Ocupado' : passou ? '— Já passou' : ativo ? '✓ Selecionado' : '✓ Livre'}</span>
+                    <span className="novo-agendamento-slot-modalidade">{textoModalidade(horario.modalidade)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
       </div>
-
-      {mostrarCadastroRapido && (
-        <div
-          className="novo-agendamento-modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setMostrarCadastroRapido(false);
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="titulo-cadastro-rapido"
-            className="novo-agendamento-modal"
-          >
-            <header>
-              <h2 id="titulo-cadastro-rapido">Cadastro rápido</h2>
-              <button
-                type="button"
-                aria-label="Fechar cadastro rápido"
-                onClick={() => setMostrarCadastroRapido(false)}
-              >
-                <X aria-hidden="true" />
-              </button>
-            </header>
-
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                confirmarCadastroRapido();
-              }}
-            >
-              <label className="novo-agendamento-field">
-                <span>Nome completo <em>(obrigatório)</em></span>
-                <input
-                  aria-label="Nome completo"
-                  value={nomeCadastroRapido}
-                  onChange={(event) => {
-                    setNomeCadastroRapido(event.target.value);
-                    setErroCadastroRapido('');
-                  }}
-                />
-              </label>
-
-              <div className="novo-agendamento-modal-row">
-                <label className="novo-agendamento-field">
-                  <span>Data de nascimento</span>
-                  <input
-                    aria-label="Data de nascimento"
-                    type="date"
-                    value={nascimentoCadastroRapido}
-                    onChange={(event) => setNascimentoCadastroRapido(event.target.value)}
-                    onClick={(event) => abrirCalendario(event.currentTarget)}
-                  />
-                </label>
-
-                <label className="novo-agendamento-field">
-                  <span>CNS</span>
-                  <input
-                    aria-label="CNS"
-                    value={cnsCadastroRapido}
-                    onChange={(event) => setCnsCadastroRapido(event.target.value)}
-                  />
-                </label>
-              </div>
-
-              {erroCadastroRapido && (
-                <p className="novo-agendamento-modal-error" role="alert">
-                  {erroCadastroRapido}
-                </p>
-              )}
-
-              <footer>
-                <button
-                  type="button"
-                  className="novo-agendamento-modal-voltar"
-                  onClick={() => setMostrarCadastroRapido(false)}
-                >
-                  Voltar
-                </button>
-                <button type="submit" className="novo-agendamento-modal-confirmar">
-                  Cadastrar paciente
-                </button>
-              </footer>
-            </form>
-          </section>
-        </div>
-      )}
     </div>
   );
 }

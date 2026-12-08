@@ -1,32 +1,31 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cadastroControllerBuscarPacientes } from '@/lib/api-client';
 import { NovoAgendamentoPage } from './novo-agendamento-page';
 
 vi.mock('@/lib/api-client', () => ({
-  agendaControllerObter: vi.fn().mockResolvedValue({
+  cadastroControllerListarPacientes: vi.fn().mockResolvedValue({
     status: 200,
-    data: {
-      data: '2026-11-24',
-      temDisponibilidade: true,
-      horarios: [],
-    },
+    data: [
+      { id: '00000000-0000-4000-a000-000000000020', nome: 'Carlos Souza Teste', dataNascimento: '1985-03-12' },
+      { id: '00000000-0000-4000-a000-000000000021', nome: 'Luana Teste Silva', dataNascimento: '1992-07-25' },
+      { id: '00000000-0000-4000-a000-000000000022', nome: 'Maria Teste Oliveira', dataNascimento: '1978-11-03' },
+    ],
   }),
+  agendaControllerObter: vi.fn(),
+  criarAgendamentoControllerCriar: vi.fn(),
   cadastroControllerListarProfissionais: vi.fn().mockResolvedValue({
     status: 200,
     data: [
-      { id: 'prof-camila', nome: 'Dra. Camila Andrade Rocha' },
-      { id: 'prof-rafael', nome: 'Dr. Rafael Nutrição' },
+      { id: '00000000-0000-4000-a000-000000000010', nome: 'Dra. Ana Lima' },
+      { id: '00000000-0000-4000-a000-000000000011', nome: 'Dr. Rui Costa' },
     ],
   }),
   cadastroControllerListarServicos: vi.fn().mockResolvedValue({
     status: 200,
-    data: [
-      { id: 'service-fisio', nome: 'Fisioterapia' },
-      { id: 'service-nutri', nome: 'Nutrição' },
-    ],
+    data: [{ id: 'serv-1', nome: 'Fisioterapia' }],
   }),
   cadastroControllerBuscarPacientes: vi.fn(),
 }));
@@ -95,37 +94,33 @@ describe('NovoAgendamentoPage', () => {
     responderBusca([CARLOS]);
     renderizarPagina();
 
-    expect(
-      screen.getByRole('heading', { name: 'Novo agendamento' }),
-    ).toBeInTheDocument();
-    expect(screen.getByText('1. Dados da consulta')).toBeInTheDocument();
-    expect(screen.getByText('2. Escolha o horário')).toBeInTheDocument();
-
     pesquisar('Carlos Sou');
     fireEvent.click(await screen.findByRole('button', { name: /Carlos Souza Teste/ }, ESPERA));
 
     const horario = await screen.findByRole('button', { name: /09:00/ });
     fireEvent.click(horario);
+const confirmar = () => screen.getByRole('button', { name: 'Confirmar agendamento' });
 
-    expect(horario).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      screen.getByRole('button', { name: 'Confirmar agendamento' }),
-    ).not.toBeDisabled();
+/** A T03 não escolhe paciente por conta própria: o teste escolhe, como a recepção faria. */
+async function escolherPaciente(id = CARLOS) {
+  await screen.findByRole('option', { name: 'Carlos Souza Teste' });
+  fireEvent.change(screen.getByLabelText('Paciente'), { target: { value: id } });
+}
+
+describe('NovoAgendamentoPage (T03)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('abre o cadastro rápido e cadastra um paciente local', () => {
     renderizarPagina();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cadastro rápido' }));
-    expect(screen.getByRole('dialog', { name: 'Cadastro rápido' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: '14:30 Remoto livre' })).toHaveAttribute('aria-pressed', 'true');
+    expect(confirmar()).toBeEnabled();
+  });
 
-    fireEvent.change(screen.getByLabelText('Nome completo'), {
-      target: { value: 'Joana Pereira' },
-    });
-    fireEvent.change(screen.getByLabelText('CNS'), {
-      target: { value: '700000000000010' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Cadastrar paciente' }));
+  it('trocar o profissional busca a agenda dele e limpa o horário escolhido', async () => {
+    renderizarPagina();
 
     expect(screen.queryByRole('dialog', { name: 'Cadastro rápido' })).not.toBeInTheDocument();
     expect(screen.getByText('Joana Pereira')).toBeInTheDocument();

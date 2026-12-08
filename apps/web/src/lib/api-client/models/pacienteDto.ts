@@ -9,10 +9,16 @@
 export interface PacienteDto {
   /** Identificador do paciente (id do Cadastro) */
   id: string;
-  /** Nome do paciente */
+  /** Nome de exibição (o nome social, quando houver) */
   nome: string;
-  /** Data de nascimento (AAAA-MM-DD), usada para distinguir homônimos */
+  /** Nome civil, presente quando o paciente usa nome social */
+  nomeCivil?: string;
+  /** Data de nascimento (AAAA-MM-DD) */
   dataNascimento: string;
-  /** Número do Cartão Nacional de Saúde (CNS), quando o paciente tem */
+  /** Cartão Nacional de Saúde */
   cns?: string;
+  /** Telefone de contato */
+  telefone?: string;
+  /** E-mail de contato */
+  email?: string;
 }

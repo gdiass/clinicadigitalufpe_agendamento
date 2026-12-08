@@ -63,11 +63,22 @@ function agendamento(extra: Partial<AgendamentoDaAgenda> & Pick<AgendamentoDaAge
     fim: new Date('2026-10-06T11:30:00.000Z'),
     modalidade: Modalidade.PRESENCIAL,
     tipoAtendimento: TipoAtendimento.CONSULTA,
+    linkSalaVirtual: null,
     ...extra,
   };
 }
 
 describe('montarHorarios', () => {
+  it('agendamento remoto leva o link da sala virtual para a linha da agenda (US-10)', () => {
+    const link = 'https://telessaude.mock.clinicadigital.ufpe.br/sala/sala-a1';
+    const horarios = montarHorarios(
+      [disponibilidade(DRA_ANA, FISIOTERAPIA, [slot('s1', '2026-10-06T11:00:00.000Z', '2026-10-06T11:30:00.000Z', 1)], Modalidade.REMOTO)],
+      [agendamento({ id: 'a1', slotId: 's1', modalidade: Modalidade.REMOTO, linkSalaVirtual: link })],
+    );
+    expect(horarios).toHaveLength(1);
+    expect(horarios[0]).toMatchObject({ modalidade: Modalidade.REMOTO, agendamento: { id: 'a1', linkSalaVirtual: link } });
+  });
+
   it('slot sem agendamento ativo vira horário livre com os dados da disponibilidade', () => {
     const horarios = montarHorarios(
       [disponibilidade(DRA_ANA, FISIOTERAPIA, [slot('s1', '2026-10-06T11:00:00.000Z', '2026-10-06T11:30:00.000Z')], Modalidade.REMOTO)],
@@ -116,6 +127,7 @@ describe('montarHorarios', () => {
           status: StatusAgendamento.CONFIRMADO,
           paciente: { id: CARLOS },
           tipoAtendimento: TipoAtendimento.AVALIACAO,
+          linkSalaVirtual: null,
         },
       },
     ]);

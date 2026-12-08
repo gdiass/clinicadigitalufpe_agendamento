@@ -35,6 +35,13 @@ export class AgendamentoDaAgendaDto {
 
   @ApiProperty({ description: 'Tipo do atendimento', enum: TipoAtendimento, enumName: 'TipoAtendimento' })
   tipoAtendimento!: TipoAtendimento;
+
+  @ApiProperty({
+    description: 'Link da sala virtual do Telessaúde (US-10); só no REMOTO, null no PRESENCIAL',
+    nullable: true,
+    type: String,
+  })
+  linkSalaVirtual!: string | null;
 }
 
 /** Uma linha da agenda do dia: um horário livre ou um agendamento. */
