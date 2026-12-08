@@ -9,6 +9,7 @@ default:
 stages:
   - test
   - mirror
+  - build
 
 variables:
   POSTGRES_DB: appstart_test
@@ -70,3 +71,43 @@ mirror-to-github:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $GITHUB_REPOSITORY'
     - when: never
+
+# Runners compartilhados não são privilegiados: sem docker-in-docker, build com buildah.
+# Em MR o job é manual e publica só a tag do commit, nunca latest.
+.image:
+  stage: build
+  image: quay.io/buildah/stable:v1.38
+  variables:
+    STORAGE_DRIVER: vfs
+    BUILDAH_ISOLATION: chroot
+  before_script: []
+  cache: []
+  needs: []
+  script:
+    - IMAGE="$CI_REGISTRY_IMAGE/$IMAGE_NAME"
+    - buildah build --target "$IMAGE_NAME" --build-arg ROUTE=schedules -t "$IMAGE:build" .
+    - buildah login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+    - |
+      for tag in $IMAGE_TAGS; do
+        buildah tag "$IMAGE:build" "$IMAGE:$tag"
+        buildah push "$IMAGE:$tag"
+      done
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: manual
+      allow_failure: true
+      variables: { IMAGE_TAGS: "$CI_COMMIT_SHORT_SHA" }
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      variables: { IMAGE_TAGS: "$CI_COMMIT_SHORT_SHA latest" }
+    - if: '$CI_COMMIT_TAG =~ /^v/'
+      variables: { IMAGE_TAGS: "$CI_COMMIT_TAG" }
+
+image-web:
+  extends: .image
+  variables:
+    IMAGE_NAME: web
+
+image-api:
+  extends: .image
+  variables:
+    IMAGE_NAME: api
