@@ -191,6 +191,72 @@
   font-weight: 500;
 }
 
+/*
+ * Campo de data da agenda: o texto formatado ("segunda-feira, 08/12/2026") fica por baixo e o
+ * <input type="date"> nativo, invisível, por cima, para abrir o calendário ao clicar em qualquer
+ * ponto. Só CSS próprio: dentro do Shell as classes do Tailwind do módulo não são carregadas.
+ */
+.agenda-data-campo {
+  position: relative;
+  display: block;
+  height: 44px;
+}
+
+.agenda-data-texto {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 0 36px 0 12px;
+  border: 1px solid var(--line-strong, #b8b8be);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: var(--heading, #331549);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.agenda-data-input {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* O ícone nativo de calendário ocupa o campo todo (continua invisível): qualquer clique abre o seletor. */
+.agenda-data-input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+/* Setinha dos filtros (período, data e profissional), no canto direito do campo. */
+.agenda-filtro-icone {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  z-index: 3;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--heading, #331549);
+  pointer-events: none;
+}
+
 .agenda-filtro-nao-confirmados {
   display: inline-flex;
   align-items: center;
