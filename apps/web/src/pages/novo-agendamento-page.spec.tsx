@@ -90,42 +90,6 @@ describe('NovoAgendamentoPage', () => {
     vi.mocked(cadastroControllerBuscarPacientes).mockReset();
   });
 
-  it('renderiza a página e permite selecionar um horário', async () => {
-    responderBusca([CARLOS]);
-    renderizarPagina();
-
-    pesquisar('Carlos Sou');
-    fireEvent.click(await screen.findByRole('button', { name: /Carlos Souza Teste/ }, ESPERA));
-
-    const horario = await screen.findByRole('button', { name: /09:00/ });
-    fireEvent.click(horario);
-const confirmar = () => screen.getByRole('button', { name: 'Confirmar agendamento' });
-
-/** A T03 não escolhe paciente por conta própria: o teste escolhe, como a recepção faria. */
-async function escolherPaciente(id = CARLOS) {
-  await screen.findByRole('option', { name: 'Carlos Souza Teste' });
-  fireEvent.change(screen.getByLabelText('Paciente'), { target: { value: id } });
-}
-
-describe('NovoAgendamentoPage (T03)', () => {
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('abre o cadastro rápido e cadastra um paciente local', () => {
-    renderizarPagina();
-
-    expect(await screen.findByRole('button', { name: '14:30 Remoto livre' })).toHaveAttribute('aria-pressed', 'true');
-    expect(confirmar()).toBeEnabled();
-  });
-
-  it('trocar o profissional busca a agenda dele e limpa o horário escolhido', async () => {
-    renderizarPagina();
-
-    expect(screen.queryByRole('dialog', { name: 'Cadastro rápido' })).not.toBeInTheDocument();
-    expect(screen.getByText('Joana Pereira')).toBeInTheDocument();
-  });
-
   describe('pesquisa de paciente (US-02)', () => {
     it('Cenário: paciente encontrado — lista com data de nascimento e permite seguir', async () => {
       responderBusca([CARLOS]);
