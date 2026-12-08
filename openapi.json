@@ -624,6 +624,88 @@
         ]
       }
     },
+    "/api/v1/agendamentos/{id}/confirmacao": {
+      "post": {
+        "description": "Registra que o paciente confirmou presença: passa de AGENDADO para CONFIRMADO, grava data/hora e canal da confirmação e registra a troca no histórico, com o usuário do Shell como responsável.",
+        "operationId": "ConfirmarAgendamentoController_confirmar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmarAgendamentoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmação registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendamentoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id, canal ou observação inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agendamento não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFIRMACAO_NAO_PERMITIDA: só AGENDADO pode ser confirmado (ex.: \"Agendamento cancelado não pode ser confirmado.\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirmar agendamento (US-04)",
+        "tags": [
+          "agendamentos"
+        ]
+      }
+    },
     "/api/v1/agendamentos/{id}/chegada": {
       "post": {
         "description": "Passa o agendamento para CHEGOU com a hora da chegada (agora) e registra a troca no histórico, com o usuário do Shell como responsável. Só vale no dia do agendamento (America/Recife) e a partir de AGENDADO ou CONFIRMADO.",
@@ -1029,6 +1111,88 @@
           }
         },
         "summary": "Cancelar agendamento (US-08)",
+        "tags": [
+          "agendamentos"
+        ]
+      }
+    },
+    "/api/v1/agendamentos/{id}/remarcacao": {
+      "post": {
+        "description": "Cria um novo agendamento AGENDADO no slot escolhido (mesmas regras do POST /agendamentos), ligado ao original por agendamentoOrigemId, e passa o original para REMARCADO com o motivo no histórico. Responde com o novo agendamento. Se o novo horário não estiver livre, nada muda.",
+        "operationId": "RemarcarAgendamentoController_remarcar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemarcarAgendamentoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Novo agendamento criado; o original ficou REMARCADO",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendamentoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Motivo ausente, slot inexistente, o mesmo horário atual ou modalidade que o horário não oferece",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agendamento não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "HORARIO_INDISPONIVEL (com proximosHorariosLivres), CONFLITO_PACIENTE, HORARIO_JA_PASSOU, REMARCACAO_NAO_PERMITIDA (só AGENDADO e CONFIRMADO) ou AGENDAMENTO_ALTERADO_POR_OUTRA_OPERACAO.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflitoAoAgendarProblemDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Remarcar agendamento (US-09)",
         "tags": [
           "agendamentos"
         ]
@@ -1990,6 +2154,16 @@
           "link"
         ]
       },
+      "CanalConfirmacao": {
+        "type": "string",
+        "enum": [
+          "TELEFONE",
+          "PRESENCIAL",
+          "MENSAGEM",
+          "OUTRO"
+        ],
+        "description": "Canal da confirmação de presença (US-04)"
+      },
       "HistoricoStatusDto": {
         "type": "object",
         "properties": {
@@ -2140,6 +2314,20 @@
             "description": "Origem da demanda",
             "nullable": true
           },
+          "confirmadoEm": {
+            "type": "string",
+            "description": "Quando o paciente confirmou presença (ISO 8601), US-04",
+            "nullable": true
+          },
+          "canalConfirmacao": {
+            "description": "Canal da confirmação de presença (US-04)",
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CanalConfirmacao"
+              }
+            ]
+          },
           "chegadaEm": {
             "type": "string",
             "description": "Chegada do paciente (ISO 8601)",
@@ -2184,6 +2372,11 @@
             "description": "Quem autorizou o encaixe; null quando não é encaixe",
             "nullable": true
           },
+          "remarcadoParaId": {
+            "type": "string",
+            "description": "Novo agendamento criado pela remarcação deste (US-09); null se não foi remarcado",
+            "nullable": true
+          },
           "historico": {
             "description": "Trocas de estado em ordem cronológica",
             "type": "array",
@@ -2215,6 +2408,8 @@
           "salaVirtual",
           "motivo",
           "origemDemanda",
+          "confirmadoEm",
+          "canalConfirmacao",
           "chegadaEm",
           "inicioAtendimentoEm",
           "fimAtendimentoEm",
@@ -2224,6 +2419,7 @@
           "agendamentoOrigemId",
           "encaixe",
           "encaixeAutorizadoPor",
+          "remarcadoParaId",
           "historico",
           "createdAt",
           "updatedAt"
@@ -2479,6 +2675,28 @@
           "motivo"
         ]
       },
+      "ConfirmarAgendamentoDto": {
+        "type": "object",
+        "properties": {
+          "canal": {
+            "description": "Canal pelo qual o paciente confirmou presença",
+            "example": "TELEFONE",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CanalConfirmacao"
+              }
+            ]
+          },
+          "observacao": {
+            "type": "string",
+            "description": "Observação da confirmação (ex.: falou com a filha). Fica no histórico.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "canal"
+        ]
+      },
       "RegistrarChegadaDto": {
         "type": "object",
         "properties": {
@@ -2542,6 +2760,34 @@
         "required": [
           "motivo",
           "solicitante"
+        ]
+      },
+      "RemarcarAgendamentoDto": {
+        "type": "object",
+        "properties": {
+          "slotId": {
+            "type": "string",
+            "description": "Novo slot livre (mesmas regras da US-03)",
+            "example": "3f0c2a52-8a43-4f61-9a8b-0d3b1f9b2c11"
+          },
+          "motivo": {
+            "type": "string",
+            "description": "Motivo da remarcação. Fica no histórico do agendamento original.",
+            "example": "Solicitação do paciente",
+            "maxLength": 500
+          },
+          "modalidade": {
+            "description": "Modalidade pedida; precisa ser a que o novo horário oferece (US-10).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Modalidade"
+              }
+            ]
+          }
+        },
+        "required": [
+          "slotId",
+          "motivo"
         ]
       },
       "PacienteDto": {

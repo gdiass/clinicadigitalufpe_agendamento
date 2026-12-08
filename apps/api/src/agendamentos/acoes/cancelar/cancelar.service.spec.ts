@@ -33,6 +33,8 @@ function detalhado(extra: Partial<AgendamentoDetalhado> = {}): AgendamentoDetalh
     status: StatusAgendamento.CANCELADO,
     motivo: null,
     origemDemanda: null,
+    confirmadoEm: null,
+    canalConfirmacao: null,
     chegadaEm: null,
     inicioAtendimentoEm: null,
     fimAtendimentoEm: null,
@@ -48,6 +50,7 @@ function detalhado(extra: Partial<AgendamentoDetalhado> = {}): AgendamentoDetalh
     updatedAt: new Date('2026-10-01T12:00:00.000Z'),
     slot: null,
     historicoStatus: [],
+    remarcacoes: [],
     ...extra,
   };
 }

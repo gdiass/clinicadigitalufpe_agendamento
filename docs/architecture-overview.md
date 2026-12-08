@@ -218,6 +218,8 @@ O **atendimento remoto** (US-10, DS-48/DS-49) usa a mesma rota. A modalidade é 
 | `POST` | `/api/v1/agendamentos/encaixes` | Shell (`ShellAuthGuard`) | `USER` | Encaixe fora dos slots livres na agenda do dia do profissional, com quem autorizou; respeita `ENCAIXE_LIMITE_POR_TURNO` e o conflito do paciente (US-13, DS-53) |
 | `GET` | `/api/v1/agendamentos/:id` | Shell (`ShellAuthGuard`) | `USER` | Detalhe do agendamento: estado, horários, slot, participantes e histórico de status (DS-74) |
 | `GET` | `/api/v1/agenda` | Shell (`ShellAuthGuard`) | `USER` | Agenda do dia: horários livres e agendamentos com estado, por data, profissional e serviço (US-12, DS-13) |
+| `POST` | `/api/v1/agendamentos/:id/confirmacao` | Shell (`ShellAuthGuard`) | `USER` | Confirma a presença (`AGENDADO` → `CONFIRMADO`) com canal e data/hora; o histórico guarda o canal (US-04, DS-41) |
+| `POST` | `/api/v1/agendamentos/:id/remarcacao` | Shell (`ShellAuthGuard`) | `USER` | Remarca: cria um novo `AGENDADO` no slot escolhido (regras da US-03), ligado ao original, que fica `REMARCADO` com o motivo; nada muda se o horário não estiver livre (US-09, DS-45) |
 | `POST` | `/api/v1/agendamentos/:id/chegada` | Shell (`ShellAuthGuard`) | `USER` | Registra a chegada (`CHEGOU`), só no dia do agendamento em Recife (US-05, DS-25) |
 | `POST` | `/api/v1/agendamentos/:id/atendimento/inicio` | Shell (`ShellAuthGuard`) | `USER` | Inicia o atendimento (`CHEGOU` → `EM_ATENDIMENTO`) (US-06, DS-29) |
 | `POST` | `/api/v1/agendamentos/:id/atendimento/fim` | Shell (`ShellAuthGuard`) | `USER` | Encerra o atendimento (`EM_ATENDIMENTO` → `REALIZADO`) (US-06, DS-29) |
@@ -260,11 +262,12 @@ Rotas das ações (implementadas ou sugeridas para as tasks abertas):
 
 | Task | Pasta | Rota | Estado final |
 | :--- | :--- | :--- | :--- |
-| DS-41 | `confirmar/` | `POST /api/v1/agendamentos/:id/confirmar` (sugerida) | `CONFIRMADO` |
+| DS-41 | `confirmar/` | `POST /api/v1/agendamentos/:id/confirmacao` | `CONFIRMADO` |
 | DS-25 | `registrar-chegada/` | `POST /api/v1/agendamentos/:id/chegada` | `CHEGOU` |
 | DS-29 | `atendimento/` | `POST /api/v1/agendamentos/:id/atendimento/inicio` e `.../atendimento/fim` | `EM_ATENDIMENTO`, `REALIZADO` |
 | DS-33 | `registrar-falta/` | `POST /api/v1/agendamentos/:id/falta` | `FALTOU` |
 | DS-37 | `cancelar/` | `POST /api/v1/agendamentos/:id/cancelamento` | `CANCELADO` |
+| DS-45 | `remarcar/` | `POST /api/v1/agendamentos/:id/remarcacao` | original `REMARCADO`, novo `AGENDADO` (não usa `transicionar`: as duas gravações ficam na mesma transação da reserva) |
 | DS-57 | `vinculo/` | `PUT /api/v1/agendamentos/:id/vinculo` | sem troca de estado (não usa `transicionar`) |
 
 ---
