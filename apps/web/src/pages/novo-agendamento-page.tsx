@@ -126,12 +126,16 @@ export function NovoAgendamentoPage() {
   const pacientes = pacientesQuery.data ?? [];
   const buscaPacientes = useBuscaPacientes(termoBuscaPaciente);
   // Sem paciente escolhido, nada é selecionado por conta própria: agendar para o paciente errado é pior que pedir a escolha.
-  const pacienteId = pacientes.some((p) => p.id === pacienteEscolhido) ? pacienteEscolhido : '';
+  const pacienteId =
+    pacientes.some((p) => p.id === pacienteEscolhido)
+    || buscaPacientes.pacientes.some((p) => p.id === pacienteEscolhido)
+      ? pacienteEscolhido
+      : '';
+  const pacienteSelecionado =
+    pacientes.find((paciente) => paciente.id === pacienteId)
+    ?? buscaPacientes.pacientes.find((paciente) => paciente.id === pacienteId);
   const pacienteDaUrlDesconhecido =
     pacientesQuery.isSuccess && pacienteEscolhido !== '' && pacienteId === '';
-  const nomesRepetidos = new Set(
-    pacientes.map((p) => p.nome).filter((nome, indice, nomes) => nomes.indexOf(nome) !== indice),
-  );
 
   const profissionais = profissionaisQuery.data ?? [];
   // Sem ?profissional= a tela abre na agenda do primeiro da lista; com um id desconhecido, não escolhe ninguém e avisa.
@@ -271,45 +275,76 @@ export function NovoAgendamentoPage() {
         <section className="novo-agendamento-card novo-agendamento-dados" aria-labelledby="dados-consulta">
           <h2 id="dados-consulta">1. Dados da consulta</h2>
 
-          <label className="novo-agendamento-field">
-            <span>Paciente</span>
-            <span className="novo-agendamento-select">
-              <select
-                aria-label="Paciente"
-                value={pacienteId}
-                disabled={pacientes.length === 0}
-                onChange={(event) => setPacienteEscolhido(event.target.value)}
+          {pacienteSelecionado ? (
+            <div className="novo-agendamento-paciente-escolhido">
+              <span className="novo-agendamento-paciente-rotulo">Paciente</span>
+              <strong>{pacienteSelecionado.nome}</strong>
+              {pacienteSelecionado.dataNascimento && (
+                <span>Nasc. {pacienteSelecionado.dataNascimento.split('-').reverse().join('/')}</span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setPacienteEscolhido('');
+                  setTermoBuscaPaciente('');
+                }}
               >
-                {pacientes.length === 0 ? (
-                  <option value="">
-                    {pacientesQuery.isLoading
-                      ? 'Carregando pacientes...'
-                      : pacientesQuery.isError
-                        ? 'Não foi possível carregar os pacientes'
-                        : 'Nenhum paciente no Cadastro'}
-                  </option>
-                ) : (
-                  <option value="" disabled>
-                    Selecione o paciente
-                  </option>
-                )}
-                {pacientes.map((paciente) => (
-                  <option key={paciente.id} value={paciente.id}>
-                    {/* Homônimos: a data de nascimento distingue quem é quem. */}
-                    {nomesRepetidos.has(paciente.nome)
-                      ? `${paciente.nome} · nasc. ${paciente.dataNascimento.split('-').reverse().join('/')}`
-                      : paciente.nome}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown aria-hidden="true" />
-            </span>
+                Trocar paciente
+              </button>
+            </div>
+          ) : (
+            <label className="novo-agendamento-field">
+              <span>Pesquisar paciente</span>
+              <input
+                aria-label="Pesquisar paciente"
+                value={termoBuscaPaciente}
+                placeholder="Nome ou CNS"
+                onChange={(event) => setTermoBuscaPaciente(event.target.value)}
+              />
+              {termoBuscaPaciente.trim().length > 0 && termoBuscaPaciente.trim().length < 2 && (
+                <small className="novo-agendamento-busca-aviso">
+                  Digite ao menos 2 caracteres para pesquisar.
+                </small>
+              )}
+              {buscaPacientes.buscando && (
+                <small className="novo-agendamento-busca-aviso">Pesquisando pacientes...</small>
+              )}
+              {buscaPacientes.erro && (
+                <small role="alert" className="novo-agendamento-busca-erro">
+                  Não foi possível pesquisar pacientes.
+                </small>
+              )}
+              {buscaPacientes.semResultado && (
+                <div className="novo-agendamento-sem-resultado">
+                  <strong>Nenhum paciente encontrado</strong>
+                  <span>A Agenda não cria paciente. Cadastre-o no módulo de Cadastro.</span>
+                </div>
+              )}
+              {buscaPacientes.pacientes.length > 0 && (
+                <ul role="list" aria-label="Pacientes encontrados" className="novo-agendamento-resultados">
+                  {buscaPacientes.pacientes.map((paciente) => (
+                    <li key={paciente.id}>
+                      <button
+                        type="button"
+                        aria-label={`${paciente.nome}${paciente.dataNascimento ? ` · nasc. ${paciente.dataNascimento.split('-').reverse().join('/')}` : ''}`}
+                        onClick={() => setPacienteEscolhido(paciente.id)}
+                      >
+                        <strong>{paciente.nome}</strong>
+                        {paciente.dataNascimento && (
+                          <span>{paciente.dataNascimento.split('-').reverse().join('/')}</span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </label>
+          )}
             {pacienteDaUrlDesconhecido && (
               <small role="alert" className="novo-agendamento-alerta">
                 O paciente indicado no link não foi encontrado no Cadastro. Selecione o paciente.
               </small>
             )}
-          </label>
 
           <label className="novo-agendamento-field">
             <span>Profissional</span>
