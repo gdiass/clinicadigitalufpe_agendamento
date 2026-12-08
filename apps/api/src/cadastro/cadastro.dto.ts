@@ -53,9 +53,18 @@ export class ServicoDto {
 
 export class BuscarPacientesQueryDto {
   @ApiProperty({ description: 'Parte do nome ou número do CNS do paciente', example: 'Carlos Sou', minLength: 2 })
+  @IsOptional()
+  @Transform(texto)
   @IsString({ message: 'termo deve ser um texto.' })
   @MinLength(2, { message: 'termo deve ter no mínimo 2 caracteres.' })
-  termo!: string;
+  termo?: string;
+
+  @ApiPropertyOptional({ description: 'Alias de termo usado pela listagem paginada e pelo frontend', example: 'Luana', minLength: 2 })
+  @IsOptional()
+  @Transform(texto)
+  @IsString({ message: 'busca deve ser um texto.' })
+  @MinLength(2, { message: 'busca deve ter no mínimo 2 caracteres.' })
+  busca?: string;
 }
 
 export class PacienteDto {

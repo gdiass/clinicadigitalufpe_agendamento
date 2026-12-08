@@ -23,7 +23,8 @@ export class CadastroController {
   @ApiResponse({ status: 401, description: 'Não autenticado', type: ProblemDetailsDto })
   @ApiResponse({ status: 501, description: 'Integração com o Cadastro ainda não implementada (CADASTRO_PROVIDER=http)', type: ProblemDetailsDto })
   async buscarPacientes(@Query() query: BuscarPacientesQueryDto): Promise<PacienteDto[]> {
-    return this.cadastro.buscarPacientes(query.termo);
+    const termo = query.busca ?? query.termo;
+    return termo ? this.cadastro.buscarPacientes(termo) : this.cadastro.listarPacientes();
   }
 
   @Post('pacientes')
