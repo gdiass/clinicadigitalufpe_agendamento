@@ -27,6 +27,7 @@ import {
 import { usePacientesDoCadastro } from '@/hooks/use-pacientes-do-cadastro';
 import { LinkSalaVirtual } from './agendamento-detalhe/sala-virtual';
 import { useAgora } from './agendamento-detalhe/use-agora';
+import { useBuscaPacientes } from './novo-agendamento/use-busca-pacientes';
 import './novo-agendamento-page.css';
 
 const TIPOS_DE_ATENDIMENTO: TipoAtendimento[] = ['CONSULTA', 'AVALIACAO', 'PROCEDIMENTO', 'RETORNO'];
@@ -85,6 +86,7 @@ export function NovoAgendamentoPage() {
   const queryClient = useQueryClient();
 
   const [pacienteEscolhido, setPacienteEscolhido] = useState(searchParams.get('paciente') ?? '');
+  const [termoBuscaPaciente, setTermoBuscaPaciente] = useState('');
   const [profissionalEscolhido, setProfissionalEscolhido] = useState(searchParams.get('profissional') ?? '');
   // Data inválida na URL (ou apagada no campo) faria a tela quebrar ao formatar: cai no dia de hoje.
   const [data, setData] = useState(() => {
@@ -122,6 +124,7 @@ export function NovoAgendamentoPage() {
   // Pacientes vêm do Cadastro, inclusive os cadastrados agora pela recepção na tela de Pacientes.
   const pacientesQuery = usePacientesDoCadastro();
   const pacientes = pacientesQuery.data ?? [];
+  const buscaPacientes = useBuscaPacientes(termoBuscaPaciente);
   // Sem paciente escolhido, nada é selecionado por conta própria: agendar para o paciente errado é pior que pedir a escolha.
   const pacienteId = pacientes.some((p) => p.id === pacienteEscolhido) ? pacienteEscolhido : '';
   const pacienteDaUrlDesconhecido =

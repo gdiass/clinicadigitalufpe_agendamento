@@ -11,6 +11,7 @@ import type {
   AgendaDoDiaDto,
   AgendamentoDto,
   CadastrarPacienteDto,
+  CadastroControllerBuscarPacientesParams,
   CadastroControllerListarPacientesParams,
   CancelarAgendamentoDto,
   ClinicaDto,
