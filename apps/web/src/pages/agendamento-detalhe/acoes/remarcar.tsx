@@ -30,7 +30,7 @@ export function RemarcarAcao({ agendamento }: AcaoDoDetalheProps) {
     <div className="acao-t05">
       <Link
         to={linkDeRemarcacao(agendamento)}
-        className="acao-t05-botao acao-t05-link inline-flex h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 text-sm font-semibold text-heading"
+        className="acao-t05-botao acao-t05-link"
       >
         <CalendarClock size={16} aria-hidden="true" />
         Remarcar
