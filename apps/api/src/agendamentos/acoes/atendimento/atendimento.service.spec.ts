@@ -34,6 +34,8 @@ function detalhado(extra: Partial<AgendamentoDetalhado> = {}): AgendamentoDetalh
     status: StatusAgendamento.CHEGOU,
     motivo: null,
     origemDemanda: null,
+    confirmadoEm: null,
+    canalConfirmacao: null,
     chegadaEm: new Date('2026-10-06T08:50:00.000-03:00'),
     inicioAtendimentoEm: null,
     fimAtendimentoEm: null,

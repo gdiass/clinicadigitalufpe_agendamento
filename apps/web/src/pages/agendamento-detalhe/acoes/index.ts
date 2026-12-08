@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { AgendamentoDto } from '@/lib/api-client/models';
 import { CancelarAcao } from './cancelar';
+import { ConfirmarAcao } from './confirmar';
 import { RegistrarChegadaAcao } from './registrar-chegada';
 import { RegistrarFaltaAcao } from './registrar-falta';
 
@@ -27,6 +28,7 @@ export interface AcaoDoDetalhe {
  * A ordem da lista é a ordem dos botões.
  */
 export const ACOES_DO_DETALHE: AcaoDoDetalhe[] = [
+  { id: 'confirmar', Componente: ConfirmarAcao },
   { id: 'registrar-chegada', Componente: RegistrarChegadaAcao },
   { id: 'registrar-falta', Componente: RegistrarFaltaAcao },
   { id: 'cancelar', Componente: CancelarAcao },

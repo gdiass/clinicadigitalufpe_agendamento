@@ -13,7 +13,12 @@ import {
   cancelarAgendamentoControllerCancelar,
   cadastroControllerListarServicos,
 } from '@/lib/api-client';
-import type { HorarioDaAgendaDto, SolicitanteCancelamento, StatusAgendamento } from '@/lib/api-client/models';
+import type {
+  ConfirmarAgendamentoDto,
+  HorarioDaAgendaDto,
+  SolicitanteCancelamento,
+  StatusAgendamento,
+} from '@/lib/api-client/models';
 import { emModoStandalone } from '@/lib/query-client';
 import { aplicarNaAgenda } from './agendamento-detalhe/cache-da-agenda';
 import {
@@ -34,6 +39,7 @@ import {
   STATUS_QUE_ACEITAM_CANCELAMENTO,
   validarCancelamento,
 } from './agendamento-detalhe/acoes/cancelar';
+import { enviarConfirmacao, JanelaConfirmar } from './agendamento-detalhe/acoes/confirmar';
 import { LinkSalaVirtual, salaVirtualAberta, SeloRemoto } from './agendamento-detalhe/sala-virtual';
 import { useAgora } from './agendamento-detalhe/use-agora';
 import './agenda-page.css';
@@ -127,6 +133,14 @@ export function AgendaPage() {
   const [descricaoMotivoCancelamento, setDescricaoMotivoCancelamento] = useState('');
   const [erroCancelamento, setErroCancelamento] = useState('');
   const [solicitanteCancelamento, setSolicitanteCancelamento] = useState<SolicitanteCancelamento | ''>('');
+  const [modalConfirmacao, setModalConfirmacao] = useState<{
+    agendamentoId: string;
+    pacienteId: string;
+    inicio: string;
+  } | null>(null);
+  const [erroConfirmacao, setErroConfirmacao] = useState('');
+  // [VALIDAR] Filtro de não confirmados (DS-42): mostra só os agendamentos ainda AGENDADO.
+  const [somenteNaoConfirmados, setSomenteNaoConfirmados] = useState(false);
   const queryClient = useQueryClient();
   const modalCancelamentoRef = useRef(modalCancelamento);
   modalCancelamentoRef.current = modalCancelamento;
@@ -159,6 +173,22 @@ export function AgendaPage() {
   });
 
   const cancelamentoEnviando = cancelamentoMutacao.isPending;
+
+  // Confirmação de presença na API (US-04), pela mesma janela da T05.
+  const confirmacaoMutacao = useMutation({
+    mutationFn: ({ id, dados }: { id: string; dados: ConfirmarAgendamentoDto }) => enviarConfirmacao(id, dados),
+    onSuccess: (atualizado) => {
+      setStatusLocais(({ [atualizado.id]: _descartado, ...outros }) => outros);
+      queryClient.setQueryData(['agendamento', atualizado.id], atualizado);
+      void aplicarNaAgenda(queryClient, atualizado);
+      setFeedback('Presença confirmada.');
+      setModalConfirmacao(null);
+    },
+    onError: (erro) => {
+      setErroConfirmacao(mensagemDoErro(erro));
+      void queryClient.invalidateQueries({ queryKey: ['agenda'] });
+    },
+  });
 
   const pacientesEncaixe = [
     { id: 'larissa-fernandes', nome: 'Larissa Fernandes' },
@@ -319,17 +349,29 @@ export function AgendaPage() {
 
   const gruposPorProfissional = useMemo(() => {
     const grupos = new Map<string, HorarioDaAgendaDto[]>();
-    for (const horario of dadosAgenda?.horarios ?? []) {
+    const horariosVisiveis = (dadosAgenda?.horarios ?? []).filter(
+      (horario) =>
+        !somenteNaoConfirmados ||
+        (horario.agendamento !== null &&
+          (statusLocais[horario.agendamento.id] ?? horario.agendamento.status) === 'AGENDADO'),
+    );
+    for (const horario of horariosVisiveis) {
       const itens = grupos.get(horario.profissional.id) ?? [];
       itens.push(horario);
       grupos.set(horario.profissional.id, itens);
     }
     return Array.from(grupos.entries());
-  }, [dadosAgenda?.horarios]);
+  }, [dadosAgenda?.horarios, somenteNaoConfirmados, statusLocais]);
 
-  function confirmarAgendamento(id: string) {
-    setStatusLocais((atuais) => ({ ...atuais, [id]: 'CONFIRMADO' }));
-    setFeedback('Agendamento confirmado pelo paciente.');
+  function confirmarAgendamento(agendamentoId: string, pacienteId: string, inicio: string) {
+    // A agenda de demonstração (modo standalone, ids "demo-…") só muda na tela.
+    if (agendamentoId.startsWith('demo-')) {
+      setStatusLocais((atuais) => ({ ...atuais, [agendamentoId]: 'CONFIRMADO' }));
+      setFeedback('Presença confirmada.');
+      return;
+    }
+    setErroConfirmacao('');
+    setModalConfirmacao({ agendamentoId, pacienteId, inicio });
   }
 
   function abrirModalEncaixe() {
@@ -545,6 +587,15 @@ export function AgendaPage() {
           </label>
         </div>
 
+        <label className="agenda-filtro-nao-confirmados">
+          <input
+            type="checkbox"
+            checked={somenteNaoConfirmados}
+            onChange={(event) => setSomenteNaoConfirmados(event.target.checked)}
+          />
+          Só aguardando confirmação
+        </label>
+
         <div className="agenda-status-badges">
           <Badge variant="success" className="border border-success-line bg-success-subtle px-2 py-1 text-[11px]">
             <span aria-hidden="true">✓</span>&nbsp; Livre
@@ -580,8 +631,12 @@ export function AgendaPage() {
         />
       ) : gruposPorProfissional.length === 0 ? (
         <EmptyState
-          title="Nenhum horário encontrado"
-          description="Não há horários cadastrados para os filtros selecionados."
+          title={somenteNaoConfirmados ? 'Nenhum agendamento aguardando confirmação' : 'Nenhum horário encontrado'}
+          description={
+            somenteNaoConfirmados
+              ? 'Todos os agendamentos deste dia já foram confirmados ou não estão mais pendentes.'
+              : 'Não há horários cadastrados para os filtros selecionados.'
+          }
         />
       ) : (
         <div className="agenda-results">
@@ -692,8 +747,6 @@ export function AgendaPage() {
                         }
 
                         const status = statusLocais[agendamento.id] ?? agendamento.status;
-                        const podeConfirmar =
-                          status === 'AGENDADO' || status === 'CONFIRMADO';
 
                         return (
                           <article
@@ -737,15 +790,16 @@ export function AgendaPage() {
 
                             {STATUS_QUE_ACEITAM_CANCELAMENTO.includes(status) && (
                                 <div className="agenda-appointment-actions">
-                                  {/* [DS-40] A confirmação ainda não grava na API: só na demonstração. */}
-                                  {podeConfirmar && status === 'AGENDADO' && agendamento.id.startsWith('demo-') && (
+                                  {status === 'AGENDADO' && (
                                     <Button
                                       variant="outline"
                                       size="sm"
                                       className="h-10 border-line-strong bg-surface px-4 text-sm font-bold text-heading"
-                                      onClick={() => confirmarAgendamento(agendamento.id)}
+                                      onClick={() =>
+                                        confirmarAgendamento(agendamento.id, agendamento.paciente.id, horario.inicio)
+                                      }
                                     >
-                                      Confirmar pelo paciente
+                                      Confirmar presença
                                     </Button>
                                   )}
                                   <Button
@@ -881,6 +935,19 @@ export function AgendaPage() {
             </form>
           </section>
         </div>
+      )}
+
+      {modalConfirmacao && (
+        <JanelaConfirmar
+          pacienteId={modalConfirmacao.pacienteId}
+          inicio={modalConfirmacao.inicio}
+          enviando={confirmacaoMutacao.isPending}
+          erro={erroConfirmacao}
+          onConfirmar={(dados) => confirmacaoMutacao.mutate({ id: modalConfirmacao.agendamentoId, dados })}
+          onFechar={() => {
+            if (!confirmacaoMutacao.isPending) setModalConfirmacao(null);
+          }}
+        />
       )}
 
       {modalCancelamento && (

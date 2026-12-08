@@ -53,6 +53,8 @@ function agendamentoCriado() {
     status: StatusAgendamento.AGENDADO,
     motivo: null,
     origemDemanda: null,
+    confirmadoEm: null,
+    canalConfirmacao: null,
     chegadaEm: null,
     inicioAtendimentoEm: null,
     fimAtendimentoEm: null,

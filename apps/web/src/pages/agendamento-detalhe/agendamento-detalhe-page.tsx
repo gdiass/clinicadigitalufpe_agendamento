@@ -20,6 +20,7 @@ import {
   formatarHora,
   mensagemDoErro,
   nomePaciente,
+  textoCanalConfirmacao,
   textoModalidade,
   textoStatus,
   textoTipoAtendimento,
@@ -76,6 +77,12 @@ function DadosDoAgendamento({
           </Campo>
         )}
         {agendamento.motivo && <Campo rotulo="Motivo">{agendamento.motivo}</Campo>}
+        {agendamento.confirmadoEm && (
+          <Campo rotulo="Confirmação">
+            {formatarDataHora(agendamento.confirmadoEm)}
+            {agendamento.canalConfirmacao && ` · ${textoCanalConfirmacao(agendamento.canalConfirmacao)}`}
+          </Campo>
+        )}
         {agendamento.chegadaEm && <Campo rotulo="Chegada">{formatarDataHora(agendamento.chegadaEm)}</Campo>}
         {agendamento.inicioAtendimentoEm && (
           <Campo rotulo="Início do atendimento">{formatarDataHora(agendamento.inicioAtendimentoEm)}</Campo>
