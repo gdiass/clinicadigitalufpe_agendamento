@@ -601,9 +601,12 @@ export function AgendaPage() {
             const ultimo = horarios.reduce((maior, horario) =>
               horario.fim > maior.fim ? horario : maior,
             );
-            const servicoNome =
-              nomesServicos.get(primeiro.servico.id) ??
-              (primeiro.servico.id ? 'Fisioterapia' : 'Atendimento');
+            // US-12: profissional com mais de uma agenda no dia (serviços diferentes) vê todas juntas,
+            // identificadas por serviço no cabeçalho e em cada linha.
+            const nomeDoServico = (id: string) => nomesServicos.get(id) ?? 'Serviço';
+            const servicosDoDia = [...new Set(horarios.map((horario) => horario.servico.id))];
+            const servicoNome = servicosDoDia.map(nomeDoServico).join(' · ');
+            const variosServicos = servicosDoDia.length > 1;
             const temEncaixe = horarios.some(
               (horario) => horario.agendamento && horario.slotId === null,
             );
@@ -670,6 +673,9 @@ export function AgendaPage() {
                                   ? 'Horário encerrado'
                                   : 'Disponível para agendamento'}
                               </span>
+                              {variosServicos && (
+                                <span className="agenda-servico-da-linha">{nomeDoServico(horario.servico.id)}</span>
+                              )}
                               {!jaPassou && (
                                 <button
                                   type="button"
@@ -726,6 +732,7 @@ export function AgendaPage() {
                                 <SeloRemoto modalidade={horario.modalidade} className="px-2 py-0.5 text-[10px]" />
                               </div>
                               <p className="mt-1.5 text-sm text-muted">
+                                {variosServicos && `${nomeDoServico(horario.servico.id)} · `}
                                 {textoTipoAtendimento(agendamento.tipoAtendimento)}
                               </p>
                               {agendamento.linkSalaVirtual && salaVirtualAberta(status) && (

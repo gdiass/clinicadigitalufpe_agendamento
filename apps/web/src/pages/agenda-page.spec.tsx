@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { agendaControllerObter, cancelarAgendamentoControllerCancelar } from '@/lib/api-client';
+import {
+  agendaControllerObter,
+  cadastroControllerListarServicos,
+  cancelarAgendamentoControllerCancelar,
+} from '@/lib/api-client';
 import { emModoStandalone } from '@/lib/query-client';
 import { AgendaPage, duracaoDaConsulta } from './agenda-page';
 import type { HorarioDaAgendaDto } from '@/lib/api-client/models';
@@ -97,6 +101,99 @@ describe('AgendaPage', () => {
     vi.mocked(emModoStandalone).mockReturnValue(false);
     perfilDoTeste.perfil = 'RECEPCAO';
     perfilDoTeste.profissionalId = undefined;
+  });
+
+  describe('US-12 — Visualizar agenda do dia (DS-15)', () => {
+    const FISIO = 'service-1';
+    const AVALIACAO = 'service-2';
+
+    function linha(hora: string, servico: string, agendamento: Record<string, unknown> | null) {
+      const inicio = new Date(`2026-10-06T${hora}:00.000-03:00`);
+      return {
+        inicio: inicio.toISOString(),
+        fim: new Date(inicio.getTime() + 30 * 60 * 1000).toISOString(),
+        profissional: { id: 'prof-1' },
+        servico: { id: servico },
+        clinica: { id: 'clinic-1' },
+        modalidade: 'PRESENCIAL',
+        slotId: `slot-${hora}`,
+        agendamento,
+      };
+    }
+
+    afterEach(() => {
+      vi.mocked(cadastroControllerListarServicos).mockResolvedValue({
+        status: 200,
+        data: [{ id: 'service-1', nome: 'Fisioterapia' }],
+      } as never);
+    });
+
+    it('Cenário: profissional com duas agendas no dia — todas juntas, ordenadas, com serviço e estado', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-10-06T07:00:00.000-03:00'));
+      vi.mocked(cadastroControllerListarServicos).mockResolvedValue({
+        status: 200,
+        data: [
+          { id: FISIO, nome: 'Fisioterapia' },
+          { id: AVALIACAO, nome: 'Avaliação Funcional' },
+        ],
+      } as never);
+      vi.mocked(agendaControllerObter).mockResolvedValueOnce(
+        respostaDaAgenda({
+          data: '2026-10-06',
+          temDisponibilidade: true,
+          horarios: [
+            linha('08:00', FISIO, {
+              id: 'ag-carlos',
+              status: 'CHEGOU',
+              paciente: { id: '00000000-0000-4000-a000-000000000020' },
+              tipoAtendimento: 'CONSULTA',
+              linkSalaVirtual: null,
+            }),
+            linha('08:30', FISIO, null),
+            linha('14:00', AVALIACAO, {
+              id: 'ag-luana',
+              status: 'AGENDADO',
+              paciente: { id: '00000000-0000-4000-a000-000000000021' },
+              tipoAtendimento: 'AVALIACAO',
+              linkSalaVirtual: null,
+            }),
+          ],
+        }),
+      );
+      renderizarAgenda();
+
+      const titulo = await screen.findByRole('heading', { level: 2, name: /Dra\. Camila Andrade Rocha/ });
+      expect(titulo).toHaveTextContent('Fisioterapia · Avaliação Funcional');
+
+      const carlos = screen.getByText('Carlos Souza Teste').closest('article')!;
+      expect(carlos).toHaveTextContent('Fisioterapia · Primeira consulta');
+      expect(within(carlos).getByText('Chegou')).toBeInTheDocument();
+
+      const luana = screen.getByText('Luana Teste Silva').closest('article')!;
+      expect(luana).toHaveTextContent('Avaliação Funcional · Avaliação');
+      expect(within(luana).getByText('Aguardando confirmação')).toBeInTheDocument();
+
+      // Ordem do dia: 08:00 (Fisioterapia), 08:30 livre (Fisioterapia), 14:00 (Avaliação Funcional).
+      const inicios = [...document.querySelectorAll('.agenda-time-column p:first-child')].map((p) => p.textContent);
+      expect(inicios).toEqual(['08:00', '08:30', '14:00']);
+      expect(screen.getByText('Disponível para agendamento').parentElement).toHaveTextContent('Fisioterapia');
+    });
+
+    it('com um só serviço, o serviço fica só no cabeçalho', async () => {
+      renderizarAgenda();
+      const carlos = (await screen.findByText('Carlos Souza Teste')).closest('article')!;
+      expect(carlos).toHaveTextContent('Primeira consulta');
+      expect(carlos).not.toHaveTextContent('Fisioterapia ·');
+    });
+
+    it('Cenário: falha — dia sem disponibilidade mostra mensagem clara', async () => {
+      vi.mocked(agendaControllerObter).mockResolvedValueOnce(
+        respostaDaAgenda({ data: '2026-10-11', temDisponibilidade: false, horarios: [] }),
+      );
+      renderizarAgenda();
+      expect(await screen.findByText('Nenhuma disponibilidade cadastrada para este dia')).toBeInTheDocument();
+    });
   });
 
   it('o profissional só pede a própria agenda, desde a primeira busca', async () => {
