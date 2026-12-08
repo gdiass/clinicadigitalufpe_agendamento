@@ -11,6 +11,7 @@ export const USUARIO_E2E: ShellUser = {
   name: 'Joana Teste',
   email: 'joana.teste@example.com',
   role: 'USER',
+  cargos: ['user', 'CLINICA_ESTAGIARIO_ADM'],
 };
 
 /**

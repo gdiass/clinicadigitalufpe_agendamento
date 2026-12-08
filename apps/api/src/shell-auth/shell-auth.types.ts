@@ -3,11 +3,16 @@ export interface ShellUser {
   name: string;
   email: string;
   /**
-   * Papel do usuário emitido pelo Shell.
-   * USER e ADMIN são os papéis originais do sistema.
-   * RECEPCAO e PROFISSIONAL são papéis específicos da Agenda, a serem emitidos pelo Shell
-   * quando a DS-65 for implementada.
-   * [VALIDAR com o time do Shell] Confirmar quando DS-65 estiver disponível.
+   * Papel do usuário no Shell. Hoje o Shell manda USER ou ADMIN; o tipo é string porque o
+   * Keycloak único da Clínica Digital pode trazer outros valores, e a Agenda não recusa
+   * papel que não conhece (quem decide o acesso é a lista de cargos, em `cargos`).
    */
-  role: 'USER' | 'ADMIN' | 'RECEPCAO' | 'PROFISSIONAL';
+  role: string;
+  /**
+   * Cargos do Keycloak único (realm `clinicadigital`), como o Shell envia em `realmRoles`
+   * no /api/v1/auth/me: CLINICA_MEDICO, CLINICA_PROFISSIONAL_SAUDE, NUTES_GESTOR etc.
+   * Lista vazia quando o Shell não manda cargos. A tradução para perfil da Agenda está em
+   * apps/api/src/perfil/cargos.ts.
+   */
+  cargos: string[];
 }

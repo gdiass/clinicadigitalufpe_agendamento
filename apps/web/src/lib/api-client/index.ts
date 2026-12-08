@@ -1691,7 +1691,7 @@ export const getPerfilControllerMeUrl = () => {
 }
 
 /**
- * Retorna o perfil de acesso do usuário na Agenda (RECEPCAO ou PROFISSIONAL) e, quando aplicável, o UUID do profissional no Cadastro (DS-63). Em modo desenvolvimento (PERFIL_PROVIDER=mock), o perfil pode ser simulado via cabeçalho X-Dev-Perfil.
+ * Retorna o perfil de acesso do usuário na Agenda (RECEPCAO ou PROFISSIONAL), decidido pelos cargos do Keycloak único que o Shell envia, e, quando aplicável, o UUID do profissional no Cadastro (DS-63). Em modo desenvolvimento (PERFIL_PROVIDER=mock), o perfil pode ser simulado via cabeçalho X-Dev-Perfil.
  * @summary Obter perfil de negócio do usuário autenticado
  */
 export const perfilControllerMe = async ( options?: Parameters<typeof customFetch>[1]): Promise<perfilControllerMeResponse> => {
