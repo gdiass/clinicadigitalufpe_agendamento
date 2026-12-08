@@ -5,12 +5,13 @@ import { ShellPerfilProvider } from './shell-perfil.provider';
 
 // ─── Usuários de mock ─────────────────────────────────────────────────────────
 
-const userBase = { id: 'user-1', name: 'Ada', email: 'ada@example.com' } as const;
+const userBase = { id: 'user-1', name: 'Ada', email: 'ada@example.com', cargos: [] as string[] };
 
-const userUser = { ...userBase, role: 'USER' as const };
-const userAdmin = { ...userBase, role: 'ADMIN' as const };
-const userRecepcao = { ...userBase, role: 'RECEPCAO' as const };
-const userProfissional = { ...userBase, role: 'PROFISSIONAL' as const };
+const userUser = { ...userBase, role: 'USER' };
+const userAdmin = { ...userBase, role: 'ADMIN' };
+const userRecepcao = { ...userBase, role: 'RECEPCAO' };
+const userProfissional = { ...userBase, role: 'PROFISSIONAL' };
+const comCargos = (...cargos: string[]) => ({ ...userBase, role: 'USER', cargos });
 
 // ─── MockPerfilProvider ───────────────────────────────────────────────────────
 
@@ -103,28 +104,55 @@ describe('ShellPerfilProvider', () => {
     provider = new ShellPerfilProvider();
   });
 
-  it('mapeia role RECEPCAO para perfil RECEPCAO', () => {
+  it.each(['CLINICA_MEDICO', 'CLINICA_PROFISSIONAL_SAUDE', 'CLINICA_MEDICO_TELESAUDE', 'CLINICA_ALUNO_SAUDE'])(
+    'cargo %s vira perfil PROFISSIONAL (sem profissionalId por ora)',
+    (cargo) => {
+      const result = provider.obterPerfil(comCargos('user', cargo));
+      expect(result.perfil).toBe('PROFISSIONAL');
+      // [VALIDAR] profissionalId será preenchido pela integração com DS-63 (Cadastro).
+      expect(result.profissionalId).toBeUndefined();
+    },
+  );
+
+  it.each(['CLINICA_RECEPCAO', 'CLINICA_ESTAGIARIO_ADM', 'CLINICA_GESTOR', 'NUTES_GESTOR'])(
+    'cargo %s vira perfil RECEPCAO',
+    (cargo) => {
+      expect(provider.obterPerfil(comCargos('user', cargo))).toEqual({ perfil: 'RECEPCAO' });
+    },
+  );
+
+  it('com cargos dos dois perfis, vale o de profissional (médico que também é gestor)', () => {
+    expect(provider.obterPerfil(comCargos('CLINICA_GESTOR', 'CLINICA_MEDICO')).perfil).toBe('PROFISSIONAL');
+  });
+
+  it('compara o nome do cargo sem diferenciar maiúsculas', () => {
+    expect(provider.obterPerfil(comCargos('clinica_medico')).perfil).toBe('PROFISSIONAL');
+  });
+
+  it('ignora o papel USER/ADMIN quando os cargos decidem', () => {
+    expect(provider.obterPerfil({ ...userAdmin, cargos: ['CLINICA_GESTOR'] })).toEqual({ perfil: 'RECEPCAO' });
+  });
+
+  it('continua aceitando os papéis antigos RECEPCAO e PROFISSIONAL no campo role', () => {
     expect(provider.obterPerfil(userRecepcao)).toEqual({ perfil: 'RECEPCAO' });
+    expect(provider.obterPerfil(userProfissional).perfil).toBe('PROFISSIONAL');
   });
 
-  it('mapeia role PROFISSIONAL para perfil PROFISSIONAL (sem profissionalId por ora)', () => {
-    const result = provider.obterPerfil(userProfissional);
-    expect(result.perfil).toBe('PROFISSIONAL');
-    // [VALIDAR] profissionalId será preenchido pela integração com DS-63 (Cadastro).
-    expect(result.profissionalId).toBeUndefined();
-  });
-
-  it('lança ForbiddenException para role USER', () => {
+  it('lança ForbiddenException para USER e ADMIN sem cargo da Agenda', () => {
     expect(() => provider.obterPerfil(userUser)).toThrow(ForbiddenException);
-  });
-
-  it('lança ForbiddenException para role ADMIN', () => {
     expect(() => provider.obterPerfil(userAdmin)).toThrow(ForbiddenException);
   });
 
-  it('a mensagem da ForbiddenException menciona o papel e a DS-65', () => {
-    expect(() => provider.obterPerfil(userUser)).toThrow(/USER/);
-    expect(() => provider.obterPerfil(userUser)).toThrow(/DS-65/);
+  it('lança ForbiddenException para cargos de outros módulos (estoque, finanças)', () => {
+    expect(() =>
+      provider.obterPerfil(comCargos('user', 'CLINICA_OPERADOR_ESTOQUE', 'NUTES_ANALISTA_FINANCAS')),
+    ).toThrow(ForbiddenException);
+  });
+
+  it('a mensagem do 403 lista os cargos recebidos e os que dão acesso', () => {
+    expect(() => provider.obterPerfil(comCargos('CLINICA_OPERADOR_ESTOQUE'))).toThrow(/CLINICA_OPERADOR_ESTOQUE/);
+    expect(() => provider.obterPerfil(userUser)).toThrow(/nenhum/);
+    expect(() => provider.obterPerfil(userUser)).toThrow(/CLINICA_MEDICO/);
   });
 });
 

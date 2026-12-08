@@ -1,16 +1,22 @@
 import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { ShellUser } from '../shell-auth/shell-auth.types';
+import { CARGOS_POR_PERFIL, perfilDosCargos } from './cargos';
 import type { PerfilContext, PerfilProvider, PerfilResult } from './perfil.types';
+
+/** Mensagem do 403 de quem não tem nenhum cargo que a Agenda reconheça. */
+export function mensagemSemPerfil(user: ShellUser): string {
+  const recebidos = user.cargos.length > 0 ? user.cargos.join(', ') : 'nenhum';
+  return (
+    `Nenhum cargo do usuário dá acesso à Agenda (cargos recebidos: ${recebidos}). ` +
+    `Recepção: ${CARGOS_POR_PERFIL.RECEPCAO.join(', ')}. ` +
+    `Profissional: ${CARGOS_POR_PERFIL.PROFISSIONAL.join(', ')}.`
+  );
+}
 
 /**
  * Implementação real do PerfilProvider, para uso quando o Shell é a fonte de verdade.
- *
- * Mapeamento de roles Shell → perfil da Agenda:
- * - 'RECEPCAO'    → RECEPCAO
- * - 'PROFISSIONAL' → PROFISSIONAL
- * - 'USER' / 'ADMIN' → 403 ForbiddenException
- *   [VALIDAR] Definir qual perfil USER e ADMIN devem receber quando o Shell não emitir
- *   roles específicos da Agenda. Por ora, lança 403 para forçar revisão.
+ * O perfil sai da lista de cargos do Keycloak único (apps/api/src/perfil/cargos.ts), não do
+ * papel USER/ADMIN. Sem nenhum cargo reconhecido, responde 403.
  *
  * Vínculo usuário Shell ↔ profissional:
  * [VALIDAR] O Shell não fornece profissionalId. Esse vínculo depende do microsserviço
@@ -19,21 +25,17 @@ import type { PerfilContext, PerfilProvider, PerfilResult } from './perfil.types
 @Injectable()
 export class ShellPerfilProvider implements PerfilProvider {
   obterPerfil(user: ShellUser, _ctx?: PerfilContext): PerfilResult {
-    if (user.role === 'RECEPCAO') {
+    const perfil = perfilDosCargos(user.cargos ?? [], user.role);
+
+    if (perfil === 'RECEPCAO') {
       return { perfil: 'RECEPCAO' };
     }
 
-    if (user.role === 'PROFISSIONAL') {
+    if (perfil === 'PROFISSIONAL') {
       // [VALIDAR] profissionalId deve vir do Cadastro (DS-63); por ora undefined.
       return { perfil: 'PROFISSIONAL', profissionalId: undefined };
     }
 
-    // [VALIDAR] USER e ADMIN não têm perfil de Agenda definido.
-    // Quando o Shell passar a emitir RECEPCAO/PROFISSIONAL (DS-65),
-    // este bloco deve ser revisado ou removido.
-    throw new ForbiddenException(
-      `O papel "${user.role}" não está mapeado a um perfil da Agenda. ` +
-        'Configure o papel RECEPCAO ou PROFISSIONAL no Shell (DS-65).',
-    );
+    throw new ForbiddenException(mensagemSemPerfil({ ...user, cargos: user.cargos ?? [] }));
   }
 }

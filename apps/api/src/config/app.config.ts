@@ -9,7 +9,7 @@ export interface AppConfig {
   /**
    * Implementação do PerfilProvider a usar.
    * 'mock': usa MockPerfilProvider (lê X-Dev-Perfil); ignorado em NODE_ENV=production.
-   * 'shell': usa ShellPerfilProvider (lê role do ShellUser via DS-65). Padrão.
+   * 'shell': usa ShellPerfilProvider (perfil pelos cargos do Keycloak, em perfil/cargos.ts). Padrão.
    */
   perfilProvider: 'mock' | 'shell';
 }
