@@ -444,6 +444,10 @@ export function AgendaPage() {
             Horários, situações e ações em uma grade acessível.
           </p>
         </div>
+        <div className="agenda-header-acoes">
+          <Link to="/schedules/availability" className="agenda-link-disponibilidade">
+            Disponibilidade
+          </Link>
         <Button
           size="md"
           className="agenda-primary-action"
@@ -455,6 +459,7 @@ export function AgendaPage() {
           <Plus className="h-4 w-4" />
           Fazer encaixe
         </Button>
+        </div>
       </header>
 
       {feedback && (

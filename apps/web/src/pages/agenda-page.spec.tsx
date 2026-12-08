@@ -99,6 +99,11 @@ describe('AgendaPage', () => {
     perfilDoTeste.profissionalId = undefined;
   });
 
+  it('US-01: o atalho "Disponibilidade" leva para a T09', () => {
+    renderizarAgenda();
+    expect(screen.getByRole('link', { name: 'Disponibilidade' })).toHaveAttribute('href', '/schedules/availability');
+  });
+
   it('o profissional só pede a própria agenda, desde a primeira busca', async () => {
     perfilDoTeste.perfil = 'PROFISSIONAL';
     perfilDoTeste.profissionalId = 'prof-1';

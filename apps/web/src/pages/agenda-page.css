@@ -756,3 +756,27 @@
   opacity: 0.6;
   cursor: wait;
 }
+
+/* Atalhos do cabeçalho: T09 (US-01) e encaixe (US-13). */
+.agenda-header-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.agenda-link-disponibilidade {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--heading);
+  text-decoration: none;
+  white-space: nowrap;
+}
