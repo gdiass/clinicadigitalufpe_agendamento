@@ -71,8 +71,11 @@ export class CadastroMockProvider implements CadastroProvider {
     if (busca === '') {
       return [];
     }
-        return PACIENTES.filter(
-      (p) => normalizar(p.nome).includes(busca) || (p.cns ?? '').includes(busca),
+    return this.pacientes.filter(
+      (paciente) =>
+        normalizar(paciente.nome).includes(busca)
+        || (paciente.nomeCivil ? normalizar(paciente.nomeCivil).includes(busca) : false)
+        || (paciente.cns ?? '').includes(busca),
     );
   }
 
