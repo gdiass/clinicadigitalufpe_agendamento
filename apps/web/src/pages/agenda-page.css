@@ -191,6 +191,23 @@
   font-weight: 500;
 }
 
+.agenda-filtro-nao-confirmados {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--heading);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.agenda-filtro-nao-confirmados input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand, currentColor);
+}
+
 .agenda-status-badges {
   flex: 0 0 auto;
   display: flex;
@@ -767,4 +784,28 @@
   font-size: 12px;
   font-weight: 600;
   color: var(--body);
+}
+
+/* Atalhos do cabeçalho: T09 (US-01) e encaixe (US-13). */
+.agenda-header-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.agenda-link-disponibilidade {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--heading);
+  text-decoration: none;
+  white-space: nowrap;
 }

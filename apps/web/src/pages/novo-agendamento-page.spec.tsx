@@ -65,6 +65,7 @@ function horario(
           paciente: { id: extra.ocupadoPor },
           tipoAtendimento: 'CONSULTA',
           linkSalaVirtual: null,
+          encaixe: false,
         }
       : null,
   };
