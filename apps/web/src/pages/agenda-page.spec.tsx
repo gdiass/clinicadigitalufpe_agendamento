@@ -2,7 +2,11 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { agendaControllerObter, cancelarAgendamentoControllerCancelar } from '@/lib/api-client';
+import {
+  agendaControllerObter,
+  cancelarAgendamentoControllerCancelar,
+  confirmarAgendamentoControllerConfirmar,
+} from '@/lib/api-client';
 import { emModoStandalone } from '@/lib/query-client';
 import { AgendaPage, duracaoDaConsulta } from './agenda-page';
 import type { HorarioDaAgendaDto } from '@/lib/api-client/models';
@@ -43,6 +47,7 @@ vi.mock('@/hooks/use-perfil', () => ({
 
 vi.mock('@/lib/api-client', () => ({
   cadastroControllerListarPacientes: vi.fn().mockResolvedValue({ status: 200, data: [] }),
+  confirmarAgendamentoControllerConfirmar: vi.fn(),
   agendaControllerObter: vi.fn().mockResolvedValue({
     status: 200,
     data: {
@@ -206,21 +211,62 @@ describe('AgendaPage', () => {
     expect(screen.queryByRole('button', { name: 'Agendar neste horário' })).not.toBeInTheDocument();
   });
 
-  it('agendamento real não tem "Confirmar pelo paciente" enquanto a confirmação não grava na API (DS-40)', async () => {
+  it('US-04: "Confirmar presença" de agendamento real abre a janela e grava na API com o canal', async () => {
+    vi.mocked(confirmarAgendamentoControllerConfirmar).mockResolvedValue({
+      status: 200,
+      data: { id: 'appointment-1', status: 'CONFIRMADO' } as never,
+      headers: new Headers(),
+    });
     renderizarAgenda();
 
-    expect(await screen.findByText('Carlos Souza Teste')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Confirmar pelo paciente' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar presença' }));
+    const janela = screen.getByRole('dialog', { name: 'Confirmar presença?' });
+    expect(within(janela).getByRole('combobox')).toHaveValue('TELEFONE');
+    fireEvent.click(within(janela).getByRole('button', { name: 'Confirmar presença' }));
+
+    expect(await screen.findByText('Presença confirmada.')).toBeInTheDocument();
+    expect(confirmarAgendamentoControllerConfirmar).toHaveBeenCalledWith('appointment-1', {
+      canal: 'TELEFONE',
+      observacao: undefined,
+    });
+    expect(screen.queryByRole('dialog', { name: 'Confirmar presença?' })).not.toBeInTheDocument();
   });
 
-  it('na demonstração, "Confirmar pelo paciente" muda o status só na tela', () => {
-    vi.mocked(emModoStandalone).mockReturnValue(true);
+  it('US-04: erro da API (ex.: agendamento cancelado em outra tela) aparece na janela', async () => {
+    vi.mocked(confirmarAgendamentoControllerConfirmar).mockResolvedValue({
+      status: 409,
+      data: { detail: 'Agendamento cancelado não pode ser confirmado.' } as never,
+      headers: new Headers(),
+    });
     renderizarAgenda();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Confirmar pelo paciente' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmar presença' }));
+    const janela = screen.getByRole('dialog', { name: 'Confirmar presença?' });
+    fireEvent.click(within(janela).getByRole('button', { name: 'Confirmar presença' }));
+
+    expect(await within(janela).findByRole('alert')).toHaveTextContent('Agendamento cancelado não pode ser confirmado.');
+  });
+
+  it('DS-42: "Só aguardando confirmação" esconde horários livres e mostra só os AGENDADO', async () => {
+    renderizarAgenda();
+    expect(await screen.findByText('Carlos Souza Teste')).toBeInTheDocument();
+    expect(screen.getByText('Horário encerrado')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Só aguardando confirmação' }));
+
+    expect(screen.getByText('Carlos Souza Teste')).toBeInTheDocument();
+    expect(screen.queryByText('Horário encerrado')).not.toBeInTheDocument();
+  });
+
+  it('na demonstração, "Confirmar presença" muda o status só na tela', () => {
+    vi.mocked(emModoStandalone).mockReturnValue(true);
+    vi.mocked(confirmarAgendamentoControllerConfirmar).mockClear();
+    renderizarAgenda();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar presença' }));
     expect(screen.getAllByText('Confirmado').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('status')).toHaveTextContent('Agendamento confirmado pelo paciente.');
+    expect(screen.getByRole('status')).toHaveTextContent('Presença confirmada.');
+    expect(confirmarAgendamentoControllerConfirmar).not.toHaveBeenCalled();
   });
 
   it('com dados reais, "Fazer encaixe" fica desabilitado até o encaixe gravar na API (DS-52)', () => {

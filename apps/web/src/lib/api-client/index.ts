@@ -14,6 +14,7 @@ import type {
   CadastroControllerListarPacientesParams,
   CancelarAgendamentoDto,
   ClinicaDto,
+  ConfirmarAgendamentoDto,
   ConflitoAoAgendarProblemDto,
   CreateDisponibilidadeDto,
   CreateTaskDto,
@@ -529,6 +530,80 @@ return customFetch<criarAgendamentoControllerCriarResponse>(getCriarAgendamentoC
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(criarAgendamentoDto)
+  }
+);}
+
+
+
+export type confirmarAgendamentoControllerConfirmarResponse200 = {
+  data: AgendamentoDto
+  status: 200
+}
+
+export type confirmarAgendamentoControllerConfirmarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type confirmarAgendamentoControllerConfirmarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type confirmarAgendamentoControllerConfirmarResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type confirmarAgendamentoControllerConfirmarResponse409 = {
+  data: ProblemDetailsDto
+  status: 409
+}
+
+export type confirmarAgendamentoControllerConfirmarResponseSuccess = (confirmarAgendamentoControllerConfirmarResponse200) & {
+  headers: Headers;
+};
+export type confirmarAgendamentoControllerConfirmarResponseError = (confirmarAgendamentoControllerConfirmarResponse400 | confirmarAgendamentoControllerConfirmarResponse401 | confirmarAgendamentoControllerConfirmarResponse404 | confirmarAgendamentoControllerConfirmarResponse409) & {
+  headers: Headers;
+};
+
+export type confirmarAgendamentoControllerConfirmarResponse = (confirmarAgendamentoControllerConfirmarResponseSuccess | confirmarAgendamentoControllerConfirmarResponseError)
+
+export const getConfirmarAgendamentoControllerConfirmarUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/confirmacao`
+}
+
+/**
+ * Registra que o paciente confirmou presença: passa de AGENDADO para CONFIRMADO, grava data/hora e canal da confirmação e registra a troca no histórico, com o usuário do Shell como responsável.
+ * @summary Confirmar agendamento (US-04)
+ */
+export const confirmarAgendamentoControllerConfirmar = async (id: string,
+    confirmarAgendamentoDto: ConfirmarAgendamentoDto, options?: Parameters<typeof customFetch>[1]): Promise<confirmarAgendamentoControllerConfirmarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<confirmarAgendamentoControllerConfirmarResponse>(getConfirmarAgendamentoControllerConfirmarUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(confirmarAgendamentoDto)
   }
 );}
 

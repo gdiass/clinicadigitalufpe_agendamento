@@ -40,6 +40,8 @@ export function paraAgendamentoDto(agendamento: AgendamentoDetalhado): Agendamen
         : null,
     motivo: agendamento.motivo,
     origemDemanda: agendamento.origemDemanda,
+    confirmadoEm: isoOuNull(agendamento.confirmadoEm),
+    canalConfirmacao: agendamento.canalConfirmacao,
     chegadaEm: isoOuNull(agendamento.chegadaEm),
     inicioAtendimentoEm: isoOuNull(agendamento.inicioAtendimentoEm),
     fimAtendimentoEm: isoOuNull(agendamento.fimAtendimentoEm),

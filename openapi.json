@@ -561,6 +561,88 @@
         ]
       }
     },
+    "/api/v1/agendamentos/{id}/confirmacao": {
+      "post": {
+        "description": "Registra que o paciente confirmou presença: passa de AGENDADO para CONFIRMADO, grava data/hora e canal da confirmação e registra a troca no histórico, com o usuário do Shell como responsável.",
+        "operationId": "ConfirmarAgendamentoController_confirmar",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmarAgendamentoDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirmação registrada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgendamentoDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Id, canal ou observação inválidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Não autenticado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agendamento não encontrado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CONFIRMACAO_NAO_PERMITIDA: só AGENDADO pode ser confirmado (ex.: \"Agendamento cancelado não pode ser confirmado.\").",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Confirmar agendamento (US-04)",
+        "tags": [
+          "agendamentos"
+        ]
+      }
+    },
     "/api/v1/agendamentos/{id}/chegada": {
       "post": {
         "description": "Passa o agendamento para CHEGOU com a hora da chegada (agora) e registra a troca no histórico, com o usuário do Shell como responsável. Só vale no dia do agendamento (America/Recife) e a partir de AGENDADO ou CONFIRMADO.",
@@ -2009,6 +2091,16 @@
           "link"
         ]
       },
+      "CanalConfirmacao": {
+        "type": "string",
+        "enum": [
+          "TELEFONE",
+          "PRESENCIAL",
+          "MENSAGEM",
+          "OUTRO"
+        ],
+        "description": "Canal da confirmação de presença (US-04)"
+      },
       "HistoricoStatusDto": {
         "type": "object",
         "properties": {
@@ -2159,6 +2251,20 @@
             "description": "Origem da demanda",
             "nullable": true
           },
+          "confirmadoEm": {
+            "type": "string",
+            "description": "Quando o paciente confirmou presença (ISO 8601), US-04",
+            "nullable": true
+          },
+          "canalConfirmacao": {
+            "description": "Canal da confirmação de presença (US-04)",
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CanalConfirmacao"
+              }
+            ]
+          },
           "chegadaEm": {
             "type": "string",
             "description": "Chegada do paciente (ISO 8601)",
@@ -2230,6 +2336,8 @@
           "salaVirtual",
           "motivo",
           "origemDemanda",
+          "confirmadoEm",
+          "canalConfirmacao",
           "chegadaEm",
           "inicioAtendimentoEm",
           "fimAtendimentoEm",
@@ -2428,6 +2536,28 @@
           "instance",
           "code",
           "timestamp"
+        ]
+      },
+      "ConfirmarAgendamentoDto": {
+        "type": "object",
+        "properties": {
+          "canal": {
+            "description": "Canal pelo qual o paciente confirmou presença",
+            "example": "TELEFONE",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CanalConfirmacao"
+              }
+            ]
+          },
+          "observacao": {
+            "type": "string",
+            "description": "Observação da confirmação (ex.: falou com a filha). Fica no histórico.",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "canal"
         ]
       },
       "RegistrarChegadaDto": {

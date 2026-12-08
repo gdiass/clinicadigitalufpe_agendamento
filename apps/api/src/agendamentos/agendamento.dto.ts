@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { Modalidade, StatusAgendamento, TipoAtendimento } from '@prisma/client';
+import { CanalConfirmacao, Modalidade, StatusAgendamento, TipoAtendimento } from '@prisma/client';
 
 /** Referência a um registro do Cadastro (paciente, profissional, clínica ou serviço). */
 export class ReferenciaCadastroDto {
@@ -104,6 +104,17 @@ export class AgendamentoDto {
 
   @ApiProperty({ description: 'Origem da demanda', nullable: true, type: String })
   origemDemanda!: string | null;
+
+  @ApiProperty({ description: 'Quando o paciente confirmou presença (ISO 8601), US-04', nullable: true, type: String })
+  confirmadoEm!: string | null;
+
+  @ApiProperty({
+    description: 'Canal da confirmação de presença (US-04)',
+    enum: CanalConfirmacao,
+    enumName: 'CanalConfirmacao',
+    nullable: true,
+  })
+  canalConfirmacao!: CanalConfirmacao | null;
 
   @ApiProperty({ description: 'Chegada do paciente (ISO 8601)', nullable: true, type: String })
   chegadaEm!: string | null;

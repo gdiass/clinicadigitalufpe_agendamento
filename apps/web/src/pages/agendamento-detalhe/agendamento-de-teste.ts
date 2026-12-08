@@ -18,6 +18,8 @@ export function agendamentoDeTeste(extra: Partial<AgendamentoDto> = {}): Agendam
     slot: null,
     motivo: 'Dor lombar',
     origemDemanda: null,
+    confirmadoEm: '2026-10-02T12:00:00.000Z',
+    canalConfirmacao: 'TELEFONE',
     chegadaEm: null,
     inicioAtendimentoEm: null,
     fimAtendimentoEm: null,
