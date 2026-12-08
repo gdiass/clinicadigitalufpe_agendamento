@@ -485,7 +485,7 @@
   }
 }
 
-  .novo-agendamento-busca-aviso {
+.novo-agendamento-busca-aviso {
   margin: -8px 0 20px;
   color: var(--body, #58595b);
   font-size: 12px;
@@ -574,6 +574,10 @@
 }
 
 .novo-agendamento-paciente-rotulo {
+  font-size: 14px;
+  font-weight: 700;
+}
+
 /* ── US-10: modalidade, alertas e feedback com ações ─────────────────────── */
 
 .novo-agendamento-feedback-conteudo {
@@ -669,6 +673,7 @@
   font-weight: 700;
 }
 
+
 .novo-agendamento-paciente-escolhido button {
   align-self: flex-start;
   margin-top: 4px;
@@ -680,6 +685,8 @@
   font-weight: 700;
   text-decoration: underline;
   cursor: pointer;
+}
+
 .novo-agendamento-vazio {
   color: var(--body, #58595b);
   font-size: 14px;
