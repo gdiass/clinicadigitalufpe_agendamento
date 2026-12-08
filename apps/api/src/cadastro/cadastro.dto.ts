@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsEmail, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateBy } from 'class-validator';
+import { MinLength, IsString, ValidateBy, IsOptional, IsNotEmpty, MaxLength, Matches, IsEmail } from 'class-validator';
 import { diaEmRecife, ehDataValida } from '../disponibilidades/horario';
+import { Transform } from 'class-transformer';
 
 const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/;
 const TAMANHO_MAXIMO_NOME = 200;
@@ -51,27 +51,34 @@ export class ServicoDto {
   nome!: string;
 }
 
+export class BuscarPacientesQueryDto {
+  @ApiProperty({ description: 'Parte do nome ou número do CNS do paciente', example: 'Carlos Sou', minLength: 2 })
+  @IsOptional()
+  @Transform(texto)
+  @IsString({ message: 'termo deve ser um texto.' })
+  @MinLength(2, { message: 'termo deve ter no mínimo 2 caracteres.' })
+  termo?: string;
+
+  @ApiPropertyOptional({ description: 'Alias de termo usado pela listagem paginada e pelo frontend', example: 'Luana', minLength: 2 })
+  @IsOptional()
+  @Transform(texto)
+  @IsString({ message: 'busca deve ser um texto.' })
+  @MinLength(2, { message: 'busca deve ter no mínimo 2 caracteres.' })
+  busca?: string;
+}
+
 export class PacienteDto {
   @ApiProperty({ description: 'Identificador do paciente (id do Cadastro)', example: '00000000-0000-4000-a000-000000000020' })
   id!: string;
 
-  @ApiProperty({ description: 'Nome de exibição (o nome social, quando houver)', example: 'Carlos Souza Teste' })
+  @ApiProperty({ description: 'Nome do paciente', example: 'Carlos Souza Teste' })
   nome!: string;
 
-  @ApiPropertyOptional({ description: 'Nome civil, presente quando o paciente usa nome social' })
-  nomeCivil?: string;
-
-  @ApiProperty({ description: 'Data de nascimento (AAAA-MM-DD)', example: '1985-03-12' })
+  @ApiProperty({ description: 'Data de nascimento (AAAA-MM-DD), usada para distinguir homônimos', example: '1985-03-12' })
   dataNascimento!: string;
 
-  @ApiPropertyOptional({ description: 'Cartão Nacional de Saúde' })
+  @ApiPropertyOptional({ description: 'Número do Cartão Nacional de Saúde (CNS), quando o paciente tem', example: '700000000000001' })
   cns?: string;
-
-  @ApiPropertyOptional({ description: 'Telefone de contato' })
-  telefone?: string;
-
-  @ApiPropertyOptional({ description: 'E-mail de contato' })
-  email?: string;
 }
 
 export class ListarPacientesQueryDto {

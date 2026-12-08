@@ -72,7 +72,10 @@ export class CadastroMockProvider implements CadastroProvider {
       return [];
     }
     return this.pacientes.filter(
-      (p) => normalizar(p.nome).includes(busca) || (p.nomeCivil !== undefined && normalizar(p.nomeCivil).includes(busca)),
+      (paciente) =>
+        normalizar(paciente.nome).includes(busca)
+        || (paciente.nomeCivil ? normalizar(paciente.nomeCivil).includes(busca) : false)
+        || (paciente.cns ?? '').includes(busca),
     );
   }
 

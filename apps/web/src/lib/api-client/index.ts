@@ -11,6 +11,7 @@ import type {
   AgendaDoDiaDto,
   AgendamentoDto,
   CadastrarPacienteDto,
+  CadastroControllerBuscarPacientesParams,
   CadastroControllerListarPacientesParams,
   CancelarAgendamentoDto,
   ClinicaDto,
@@ -1169,6 +1170,67 @@ export const getCadastroControllerListarClinicasUrl = () => {
 export const cadastroControllerListarClinicas = async ( options?: Parameters<typeof customFetch>[1]): Promise<cadastroControllerListarClinicasResponse> => {
 
   return customFetch<cadastroControllerListarClinicasResponse>(getCadastroControllerListarClinicasUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type cadastroControllerBuscarPacientesResponse200 = {
+  data: PacienteDto[]
+  status: 200
+}
+
+export type cadastroControllerBuscarPacientesResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type cadastroControllerBuscarPacientesResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type cadastroControllerBuscarPacientesResponse501 = {
+  data: ProblemDetailsDto
+  status: 501
+}
+
+export type cadastroControllerBuscarPacientesResponseSuccess = (cadastroControllerBuscarPacientesResponse200) & {
+  headers: Headers;
+};
+export type cadastroControllerBuscarPacientesResponseError = (cadastroControllerBuscarPacientesResponse400 | cadastroControllerBuscarPacientesResponse401 | cadastroControllerBuscarPacientesResponse501) & {
+  headers: Headers;
+};
+
+export type cadastroControllerBuscarPacientesResponse = (cadastroControllerBuscarPacientesResponseSuccess | cadastroControllerBuscarPacientesResponseError)
+
+export const getCadastroControllerBuscarPacientesUrl = (params: CadastroControllerBuscarPacientesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/cadastro/pacientes?${stringifiedParams}` : `/api/v1/cadastro/pacientes`
+}
+
+/**
+ * Busca pacientes no Cadastro por parte do nome ou pelo número do CNS. Devolve lista vazia quando ninguém combina. A Agenda não cria paciente.
+ * @summary Pesquisar pacientes (US-02)
+ */
+export const cadastroControllerBuscarPacientes = async (params: CadastroControllerBuscarPacientesParams, options?: Parameters<typeof customFetch>[1]): Promise<cadastroControllerBuscarPacientesResponse> => {
+
+  return customFetch<cadastroControllerBuscarPacientesResponse>(getCadastroControllerBuscarPacientesUrl(params),
   {
     ...options,
     method: 'GET'

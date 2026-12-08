@@ -14,6 +14,7 @@ export * from './agendamentoDaAgendaDto';
 export * from './agendamentoDto';
 export * from './authMeResponseDto';
 export * from './cadastrarPacienteDto';
+export * from './cadastroControllerBuscarPacientesParams';
 export * from './cadastroControllerListarPacientesParams';
 export * from './cancelarAgendamentoDto';
 export * from './clinicaDto';
