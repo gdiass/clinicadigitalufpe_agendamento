@@ -71,6 +71,16 @@ enum TipoAtendimento {
   @@map("tipo_atendimento")
 }
 
+/// Canal pelo qual o paciente confirmou presença (US-04).
+enum CanalConfirmacao {
+  TELEFONE
+  PRESENCIAL
+  MENSAGEM
+  OUTRO
+
+  @@map("canal_confirmacao")
+}
+
 // ─── Agenda: Models ─────────────────────────────────────────────────────────
 
 /// Restrições que o Prisma não modela e que estão só na migration
@@ -129,6 +139,9 @@ model Agendamento {
   status                StatusAgendamento  @default(AGENDADO)
   motivo                String?            @map("motivo")
   origemDemanda         String?            @map("origem_demanda")
+  /// Confirmação de presença (US-04): quando e por qual canal o paciente confirmou.
+  confirmadoEm          DateTime?          @map("confirmado_em") @db.Timestamptz
+  canalConfirmacao      CanalConfirmacao?  @map("canal_confirmacao")
   chegadaEm             DateTime?          @map("chegada_em") @db.Timestamptz
   inicioAtendimentoEm   DateTime?          @map("inicio_atendimento_em") @db.Timestamptz
   fimAtendimentoEm      DateTime?          @map("fim_atendimento_em") @db.Timestamptz
@@ -136,6 +149,9 @@ model Agendamento {
   motivoCancelamento    String?            @map("motivo_cancelamento")
   canceladoPorId        String?            @map("cancelado_por_id") @db.Uuid
   agendamentoOrigemId   String?            @map("agendamento_origem_id") @db.Uuid
+  /// Encaixe (US-13): agendamento fora dos slots livres, sem slot, com quem autorizou.
+  encaixe               Boolean            @default(false)
+  encaixeAutorizadoPor  String?            @map("encaixe_autorizado_por")
   /// Sala virtual do Telessaúde (US-10). Preenchida só quando a modalidade é REMOTO.
   salaVirtualId         String?            @map("sala_virtual_id")
   linkSalaVirtual       String?            @map("link_sala_virtual")

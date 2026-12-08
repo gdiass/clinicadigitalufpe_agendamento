@@ -24,6 +24,21 @@
   color: var(--status-danger, #b42318);
 }
 
+/* Ação que navega (Remarcar → T03): link com cara de botão contornado. */
+.acao-t05-link {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line-strong, #c9c9cf);
+  border-radius: 8px;
+  background: var(--surface, #fff);
+  color: var(--heading, #331549);
+  text-decoration: none;
+}
+
+.acao-t05-link:hover {
+  background: var(--surface-muted, #f2f2f4);
+}
+
 .acao-t05-dica {
   margin: 0;
   font-size: 12px;

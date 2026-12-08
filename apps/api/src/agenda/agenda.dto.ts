@@ -36,6 +36,9 @@ export class AgendamentoDaAgendaDto {
   @ApiProperty({ description: 'Tipo do atendimento', enum: TipoAtendimento, enumName: 'TipoAtendimento' })
   tipoAtendimento!: TipoAtendimento;
 
+  @ApiProperty({ description: 'Encaixe fora dos slots livres (US-13); aparece identificado na agenda' })
+  encaixe!: boolean;
+
   @ApiProperty({
     description: 'Link da sala virtual do Telessaúde (US-10); só no REMOTO, null no PRESENCIAL',
     nullable: true,

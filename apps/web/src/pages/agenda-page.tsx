@@ -13,7 +13,12 @@ import {
   cancelarAgendamentoControllerCancelar,
   cadastroControllerListarServicos,
 } from '@/lib/api-client';
-import type { HorarioDaAgendaDto, SolicitanteCancelamento, StatusAgendamento } from '@/lib/api-client/models';
+import type {
+  ConfirmarAgendamentoDto,
+  HorarioDaAgendaDto,
+  SolicitanteCancelamento,
+  StatusAgendamento,
+} from '@/lib/api-client/models';
 import { emModoStandalone } from '@/lib/query-client';
 import { aplicarNaAgenda } from './agendamento-detalhe/cache-da-agenda';
 import {
@@ -34,8 +39,10 @@ import {
   STATUS_QUE_ACEITAM_CANCELAMENTO,
   validarCancelamento,
 } from './agendamento-detalhe/acoes/cancelar';
+import { enviarConfirmacao, JanelaConfirmar } from './agendamento-detalhe/acoes/confirmar';
 import { LinkSalaVirtual, salaVirtualAberta, SeloRemoto } from './agendamento-detalhe/sala-virtual';
 import { useAgora } from './agendamento-detalhe/use-agora';
+import { JanelaEncaixe } from './encaixe/janela-encaixe';
 import './agenda-page.css';
 
 type StatusLocal = StatusAgendamento;
@@ -113,11 +120,6 @@ export function AgendaPage() {
   const [feedback, setFeedback] = useState('');
   const [avisoDemonstracaoFechado, setAvisoDemonstracaoFechado] = useState(false);
   const [modalEncaixeAberto, setModalEncaixeAberto] = useState(false);
-  const [pacienteEncaixe, setPacienteEncaixe] = useState('larissa-fernandes');
-  const [dataEncaixe, setDataEncaixe] = useState('2026-10-01');
-  const [horaEncaixe, setHoraEncaixe] = useState('');
-  const [motivoEncaixe, setMotivoEncaixe] = useState('');
-  const [erroEncaixe, setErroEncaixe] = useState('');
   const [modalCancelamento, setModalCancelamento] = useState<{
     agendamentoId: string;
     pacienteNome: string;
@@ -127,6 +129,14 @@ export function AgendaPage() {
   const [descricaoMotivoCancelamento, setDescricaoMotivoCancelamento] = useState('');
   const [erroCancelamento, setErroCancelamento] = useState('');
   const [solicitanteCancelamento, setSolicitanteCancelamento] = useState<SolicitanteCancelamento | ''>('');
+  const [modalConfirmacao, setModalConfirmacao] = useState<{
+    agendamentoId: string;
+    pacienteId: string;
+    inicio: string;
+  } | null>(null);
+  const [erroConfirmacao, setErroConfirmacao] = useState('');
+  // [VALIDAR] Filtro de não confirmados (DS-42): mostra só os agendamentos ainda AGENDADO.
+  const [somenteNaoConfirmados, setSomenteNaoConfirmados] = useState(false);
   const queryClient = useQueryClient();
   const modalCancelamentoRef = useRef(modalCancelamento);
   modalCancelamentoRef.current = modalCancelamento;
@@ -160,11 +170,21 @@ export function AgendaPage() {
 
   const cancelamentoEnviando = cancelamentoMutacao.isPending;
 
-  const pacientesEncaixe = [
-    { id: 'larissa-fernandes', nome: 'Larissa Fernandes' },
-    { id: 'maya-oliveira', nome: 'Maya Oliveira' },
-    { id: 'ana-paula-mendes', nome: 'Ana Paula Mendes' },
-  ];
+  // Confirmação de presença na API (US-04), pela mesma janela da T05.
+  const confirmacaoMutacao = useMutation({
+    mutationFn: ({ id, dados }: { id: string; dados: ConfirmarAgendamentoDto }) => enviarConfirmacao(id, dados),
+    onSuccess: (atualizado) => {
+      setStatusLocais(({ [atualizado.id]: _descartado, ...outros }) => outros);
+      queryClient.setQueryData(['agendamento', atualizado.id], atualizado);
+      void aplicarNaAgenda(queryClient, atualizado);
+      setFeedback('Presença confirmada.');
+      setModalConfirmacao(null);
+    },
+    onError: (erro) => {
+      setErroConfirmacao(mensagemDoErro(erro));
+      void queryClient.invalidateQueries({ queryKey: ['agenda'] });
+    },
+  });
 
   // O profissional só vê a própria agenda: o filtro vem do perfil, nunca de uma escolha na tela.
   const profissionalDoFiltro = perfil === 'PROFISSIONAL' ? (profissionalId ?? '') : profissionalSelecionado;
@@ -174,21 +194,16 @@ export function AgendaPage() {
   const agora = useAgora();
 
   useEffect(() => {
-    if (!modalEncaixeAberto && !modalCancelamento) return;
+    if (!modalCancelamento) return;
 
     function fecharPorEscape(event: KeyboardEvent) {
-      if (event.key !== 'Escape') return;
-      if (modalCancelamento) {
-        fecharModalCancelamento();
-      } else {
-        fecharModalEncaixe();
-      }
+      if (event.key === 'Escape') fecharModalCancelamento();
     }
 
     window.addEventListener('keydown', fecharPorEscape);
     return () => window.removeEventListener('keydown', fecharPorEscape);
     // fecharModalCancelamento lê cancelamentoEnviando; refaz o listener quando o envio muda.
-  }, [modalEncaixeAberto, modalCancelamento, cancelamentoEnviando]);
+  }, [modalCancelamento, cancelamentoEnviando]);
 
   const profissionaisQuery = useQuery({
     queryKey: ['cadastro', 'profissionais'],
@@ -242,6 +257,7 @@ export function AgendaPage() {
           paciente: { id: 'demo-paciente-maya' },
           tipoAtendimento: 'CONSULTA' as const,
           linkSalaVirtual: null,
+          encaixe: false,
         },
       },
       {
@@ -268,6 +284,7 @@ export function AgendaPage() {
           paciente: { id: 'demo-paciente-ana' },
           tipoAtendimento: 'CONSULTA' as const,
           linkSalaVirtual: null,
+          encaixe: false,
         },
       },
       {
@@ -319,42 +336,35 @@ export function AgendaPage() {
 
   const gruposPorProfissional = useMemo(() => {
     const grupos = new Map<string, HorarioDaAgendaDto[]>();
-    for (const horario of dadosAgenda?.horarios ?? []) {
+    const horariosVisiveis = (dadosAgenda?.horarios ?? []).filter(
+      (horario) =>
+        !somenteNaoConfirmados ||
+        (horario.agendamento !== null &&
+          (statusLocais[horario.agendamento.id] ?? horario.agendamento.status) === 'AGENDADO'),
+    );
+    for (const horario of horariosVisiveis) {
       const itens = grupos.get(horario.profissional.id) ?? [];
       itens.push(horario);
       grupos.set(horario.profissional.id, itens);
     }
     return Array.from(grupos.entries());
-  }, [dadosAgenda?.horarios]);
+  }, [dadosAgenda?.horarios, somenteNaoConfirmados, statusLocais]);
 
-  function confirmarAgendamento(id: string) {
-    setStatusLocais((atuais) => ({ ...atuais, [id]: 'CONFIRMADO' }));
-    setFeedback('Agendamento confirmado pelo paciente.');
-  }
-
-  function abrirModalEncaixe() {
-    setPacienteEncaixe('larissa-fernandes');
-    setDataEncaixe('2026-10-01');
-    setHoraEncaixe('');
-    setMotivoEncaixe('');
-    setErroEncaixe('');
-    setModalEncaixeAberto(true);
-  }
-
-  function fecharModalEncaixe() {
-    setModalEncaixeAberto(false);
-    setErroEncaixe('');
-  }
-
-  function confirmarEncaixe() {
-    if (!pacienteEncaixe || !dataEncaixe || !horaEncaixe || !motivoEncaixe.trim()) {
-      setErroEncaixe('Preencha todos os campos obrigatórios.');
+  function confirmarAgendamento(agendamentoId: string, pacienteId: string, inicio: string) {
+    // A agenda de demonstração (modo standalone, ids "demo-…") só muda na tela.
+    if (agendamentoId.startsWith('demo-')) {
+      setStatusLocais((atuais) => ({ ...atuais, [agendamentoId]: 'CONFIRMADO' }));
+      setFeedback('Presença confirmada.');
       return;
     }
+    setErroConfirmacao('');
+    setModalConfirmacao({ agendamentoId, pacienteId, inicio });
+  }
 
+  function aoCriarEncaixe() {
     setModalEncaixeAberto(false);
-    setErroEncaixe('');
-    setFeedback('Encaixe confirmado.');
+    setFeedback('Encaixe registrado.');
+    void queryClient.invalidateQueries({ queryKey: ['agenda'] });
   }
 
   function abrirModalCancelamento(
@@ -451,10 +461,7 @@ export function AgendaPage() {
         <Button
           size="md"
           className="agenda-primary-action"
-          onClick={abrirModalEncaixe}
-          // [DS-52] O encaixe ainda não grava na API: fica só na demonstração, para não fingir que salvou.
-          disabled={!usarDemonstracao}
-          title={usarDemonstracao ? undefined : 'O encaixe ainda não está disponível (DS-52).'}
+          onClick={() => setModalEncaixeAberto(true)}
         >
           <Plus className="h-4 w-4" />
           Fazer encaixe
@@ -550,6 +557,15 @@ export function AgendaPage() {
           </label>
         </div>
 
+        <label className="agenda-filtro-nao-confirmados">
+          <input
+            type="checkbox"
+            checked={somenteNaoConfirmados}
+            onChange={(event) => setSomenteNaoConfirmados(event.target.checked)}
+          />
+          Só aguardando confirmação
+        </label>
+
         <div className="agenda-status-badges">
           <Badge variant="success" className="border border-success-line bg-success-subtle px-2 py-1 text-[11px]">
             <span aria-hidden="true">✓</span>&nbsp; Livre
@@ -585,8 +601,12 @@ export function AgendaPage() {
         />
       ) : gruposPorProfissional.length === 0 ? (
         <EmptyState
-          title="Nenhum horário encontrado"
-          description="Não há horários cadastrados para os filtros selecionados."
+          title={somenteNaoConfirmados ? 'Nenhum agendamento aguardando confirmação' : 'Nenhum horário encontrado'}
+          description={
+            somenteNaoConfirmados
+              ? 'Todos os agendamentos deste dia já foram confirmados ou não estão mais pendentes.'
+              : 'Não há horários cadastrados para os filtros selecionados.'
+          }
         />
       ) : (
         <div className="agenda-results">
@@ -609,9 +629,7 @@ export function AgendaPage() {
             const servicoNome =
               nomesServicos.get(primeiro.servico.id) ??
               (primeiro.servico.id ? 'Fisioterapia' : 'Atendimento');
-            const temEncaixe = horarios.some(
-              (horario) => horario.agendamento && horario.slotId === null,
-            );
+            const temEncaixe = horarios.some((horario) => horario.agendamento?.encaixe);
 
             const linhas = new Map<string, HorarioDaAgendaDto[]>();
             for (const horario of horarios) {
@@ -697,8 +715,6 @@ export function AgendaPage() {
                         }
 
                         const status = statusLocais[agendamento.id] ?? agendamento.status;
-                        const podeConfirmar =
-                          status === 'AGENDADO' || status === 'CONFIRMADO';
 
                         return (
                           <article
@@ -729,6 +745,11 @@ export function AgendaPage() {
                                   {textoStatus(status)}
                                 </Badge>
                                 <SeloRemoto modalidade={horario.modalidade} className="px-2 py-0.5 text-[10px]" />
+                                {agendamento.encaixe && (
+                                  <Badge variant="warning" className="border border-warning-line px-2 py-0.5 text-[10px]">
+                                    <span aria-hidden="true">◆</span>&nbsp;ENCAIXE
+                                  </Badge>
+                                )}
                               </div>
                               <p className="mt-1.5 text-sm text-muted">
                                 {textoTipoAtendimento(agendamento.tipoAtendimento)}
@@ -742,15 +763,16 @@ export function AgendaPage() {
 
                             {STATUS_QUE_ACEITAM_CANCELAMENTO.includes(status) && (
                                 <div className="agenda-appointment-actions">
-                                  {/* [DS-40] A confirmação ainda não grava na API: só na demonstração. */}
-                                  {podeConfirmar && status === 'AGENDADO' && agendamento.id.startsWith('demo-') && (
+                                  {status === 'AGENDADO' && (
                                     <Button
                                       variant="outline"
                                       size="sm"
                                       className="h-10 border-line-strong bg-surface px-4 text-sm font-bold text-heading"
-                                      onClick={() => confirmarAgendamento(agendamento.id)}
+                                      onClick={() =>
+                                        confirmarAgendamento(agendamento.id, agendamento.paciente.id, horario.inicio)
+                                      }
                                     >
-                                      Confirmar pelo paciente
+                                      Confirmar presença
                                     </Button>
                                   )}
                                   <Button
@@ -782,110 +804,28 @@ export function AgendaPage() {
       )}
 
       {modalEncaixeAberto && (
-        <div
-          className="agenda-modal-backdrop"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) fecharModalEncaixe();
+        <JanelaEncaixe
+          profissionais={profissionaisDisponiveis}
+          profissionalInicial={profissionalDoFiltro}
+          profissionalTravado={perfil === 'PROFISSIONAL'}
+          dataInicial={dataAgenda}
+          simulado={usarDemonstracao}
+          onCriado={aoCriarEncaixe}
+          onFechar={() => setModalEncaixeAberto(false)}
+        />
+      )}
+
+      {modalConfirmacao && (
+        <JanelaConfirmar
+          pacienteId={modalConfirmacao.pacienteId}
+          inicio={modalConfirmacao.inicio}
+          enviando={confirmacaoMutacao.isPending}
+          erro={erroConfirmacao}
+          onConfirmar={(dados) => confirmacaoMutacao.mutate({ id: modalConfirmacao.agendamentoId, dados })}
+          onFechar={() => {
+            if (!confirmacaoMutacao.isPending) setModalConfirmacao(null);
           }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="titulo-novo-encaixe"
-            className="agenda-modal"
-          >
-            <header className="agenda-modal-header">
-              <h2 id="titulo-novo-encaixe">Novo encaixe</h2>
-              <button
-                type="button"
-                aria-label="Fechar modal"
-                className="agenda-modal-close"
-                onClick={fecharModalEncaixe}
-              >
-                <X aria-hidden="true" />
-              </button>
-            </header>
-
-            <p className="agenda-modal-description">
-              Encaixes podem ocupar um horário já usado ou fora da grade e ficam identificados como <strong>ENCAIXE</strong>.
-            </p>
-
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                confirmarEncaixe();
-              }}
-            >
-              <label className="agenda-modal-field agenda-modal-patient">
-                <span>Paciente</span>
-                <span className="agenda-modal-select-wrap">
-                  <select
-                    value={pacienteEncaixe}
-                    onChange={(event) => setPacienteEncaixe(event.target.value)}
-                  >
-                    {pacientesEncaixe.map((paciente) => (
-                      <option key={paciente.id} value={paciente.id}>
-                        {paciente.nome}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown aria-hidden="true" />
-                </span>
-              </label>
-
-              <div className="agenda-modal-row">
-                <label className="agenda-modal-field">
-                  <span>Data</span>
-                  <input
-                    aria-label="Data do encaixe"
-                    type="date"
-                    value={dataEncaixe}
-                    onChange={(event) => setDataEncaixe(event.target.value)}
-                    onClick={(event) => abrirCalendario(event.currentTarget)}
-                  />
-                </label>
-
-                <label className="agenda-modal-field">
-                  <span>Horário</span>
-                  <input
-                    aria-label="Horário do encaixe"
-                    type="time"
-                    value={horaEncaixe}
-                    onChange={(event) => setHoraEncaixe(event.target.value)}
-                  />
-                </label>
-              </div>
-
-              <label className="agenda-modal-field">
-                <span>
-                  Motivo do encaixe <em>(obrigatório)</em>
-                </span>
-                <textarea
-                  aria-label="Motivo do encaixe"
-                  value={motivoEncaixe}
-                  onChange={(event) => setMotivoEncaixe(event.target.value)}
-                  rows={4}
-                />
-              </label>
-
-              {erroEncaixe && (
-                <p className="agenda-modal-error" role="alert">
-                  {erroEncaixe}
-                </p>
-              )}
-
-              <footer className="agenda-modal-actions">
-                <button type="button" className="agenda-modal-secondary" onClick={fecharModalEncaixe}>
-                  Voltar
-                </button>
-                <button type="submit" className="agenda-modal-primary">
-                  Confirmar encaixe
-                </button>
-              </footer>
-            </form>
-          </section>
-        </div>
+        />
       )}
 
       {modalCancelamento && (

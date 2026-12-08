@@ -191,6 +191,23 @@
   font-weight: 500;
 }
 
+.agenda-filtro-nao-confirmados {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--heading);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.agenda-filtro-nao-confirmados input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand, currentColor);
+}
+
 .agenda-status-badges {
   flex: 0 0 auto;
   display: flex;

@@ -5,6 +5,7 @@
  * API REST do AppStart - Especificação OpenAPI 3.0
  * OpenAPI spec version: 1.0.0
  */
+import type { CanalConfirmacao } from './canalConfirmacao';
 import type { HistoricoStatusDto } from './historicoStatusDto';
 import type { Modalidade } from './modalidade';
 import type { ReferenciaCadastroDto } from './referenciaCadastroDto';
@@ -55,6 +56,13 @@ export interface AgendamentoDto {
      */
   origemDemanda: string | null;
   /**
+     * Quando o paciente confirmou presença (ISO 8601), US-04
+     * @nullable
+     */
+  confirmadoEm: string | null;
+  /** Canal da confirmação de presença (US-04) */
+  canalConfirmacao: CanalConfirmacao | null;
+  /**
      * Chegada do paciente (ISO 8601)
      * @nullable
      */
@@ -89,6 +97,18 @@ export interface AgendamentoDto {
      * @nullable
      */
   agendamentoOrigemId: string | null;
+  /** Encaixe fora dos slots livres (US-13) */
+  encaixe: boolean;
+  /**
+     * Quem autorizou o encaixe; null quando não é encaixe
+     * @nullable
+     */
+  encaixeAutorizadoPor: string | null;
+  /**
+     * Novo agendamento criado pela remarcação deste (US-09); null se não foi remarcado
+     * @nullable
+     */
+  remarcadoParaId: string | null;
   /** Trocas de estado em ordem cronológica */
   historico: HistoricoStatusDto[];
   /** Data de criação */
