@@ -162,10 +162,11 @@ export function NovoAgendamentoPage() {
   const pacientes = pacientesQuery.data ?? [];
   const buscaPacientes = useBuscaPacientes(termoBuscaPaciente);
   // Sem paciente escolhido, nada é selecionado por conta própria: agendar para o paciente errado é pior que pedir a escolha.
+  const pacienteDesejado = emRemarcacao ? (original?.paciente.id ?? pacienteEscolhido) : pacienteEscolhido;
   const pacienteId =
-    pacientes.some((p) => p.id === pacienteEscolhido)
-    || buscaPacientes.pacientes.some((p) => p.id === pacienteEscolhido)
-      ? pacienteEscolhido
+    pacientes.some((p) => p.id === pacienteDesejado)
+    || buscaPacientes.pacientes.some((p) => p.id === pacienteDesejado)
+      ? pacienteDesejado
       : '';
   const pacienteSelecionado =
     pacientes.find((paciente) => paciente.id === pacienteId)
@@ -398,7 +399,21 @@ export function NovoAgendamentoPage() {
         <section className="novo-agendamento-card novo-agendamento-dados" aria-labelledby="dados-consulta">
           <h2 id="dados-consulta">1. Dados da consulta</h2>
 
-          {pacienteSelecionado ? (
+          {emRemarcacao ? (
+            <label className="novo-agendamento-field">
+              <span>Paciente</span>
+              <span className="novo-agendamento-select">
+                <select aria-label="Paciente" value={pacienteId} disabled>
+                  {pacienteSelecionado ? (
+                    <option value={pacienteSelecionado.id}>{pacienteSelecionado.nome}</option>
+                  ) : (
+                    <option value={pacienteId}>{nomePaciente(pacienteId)}</option>
+                  )}
+                </select>
+                <ChevronDown aria-hidden="true" />
+              </span>
+            </label>
+          ) : pacienteSelecionado ? (
             <div className="novo-agendamento-paciente-escolhido">
               <span className="novo-agendamento-paciente-rotulo">Paciente</span>
               <strong>{pacienteSelecionado.nome}</strong>
