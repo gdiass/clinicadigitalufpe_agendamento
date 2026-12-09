@@ -15,10 +15,12 @@ import type {
   CadastroControllerListarPacientesParams,
   CancelarAgendamentoDto,
   ClinicaDto,
+  ConfirmarAgendamentoDto,
   ConflitoAoAgendarProblemDto,
   CreateDisponibilidadeDto,
   CreateTaskDto,
   CriarAgendamentoDto,
+  CriarEncaixeDto,
   DisponibilidadeDto,
   DisponibilidadesControllerListarParams,
   PacienteDto,
@@ -29,10 +31,12 @@ import type {
   ProfissionalDto,
   RegistrarChegadaDto,
   RegistrarFaltaDto,
+  RemarcarAgendamentoDto,
   ServicoDto,
   TaskDto,
   TasksControllerFindAllParams,
-  UpdateTaskDto
+  UpdateTaskDto,
+  VincularEstudanteDto
 } from './models';
 
 import { customFetch } from './custom-fetch';
@@ -534,6 +538,148 @@ return customFetch<criarAgendamentoControllerCriarResponse>(getCriarAgendamentoC
 
 
 
+export type encaixeControllerCriarResponse201 = {
+  data: AgendamentoDto
+  status: 201
+}
+
+export type encaixeControllerCriarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type encaixeControllerCriarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type encaixeControllerCriarResponse409 = {
+  data: ConflitoAoAgendarProblemDto
+  status: 409
+}
+
+export type encaixeControllerCriarResponseSuccess = (encaixeControllerCriarResponse201) & {
+  headers: Headers;
+};
+export type encaixeControllerCriarResponseError = (encaixeControllerCriarResponse400 | encaixeControllerCriarResponse401 | encaixeControllerCriarResponse409) & {
+  headers: Headers;
+};
+
+export type encaixeControllerCriarResponse = (encaixeControllerCriarResponseSuccess | encaixeControllerCriarResponseError)
+
+export const getEncaixeControllerCriarUrl = () => {
+
+
+
+
+  return `/api/v1/agendamentos/encaixes`
+}
+
+/**
+ * Cria um agendamento AGENDADO marcado como encaixe, fora dos slots livres, na agenda do dia do profissional, com quem autorizou registrado. Respeita o limite de encaixes por turno, se configurado (ENCAIXE_LIMITE_POR_TURNO), e o paciente não pode ter outro agendamento no mesmo horário.
+ * @summary Encaixar paciente na agenda do dia (US-13)
+ */
+export const encaixeControllerCriar = async (criarEncaixeDto: CriarEncaixeDto, options?: Parameters<typeof customFetch>[1]): Promise<encaixeControllerCriarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<encaixeControllerCriarResponse>(getEncaixeControllerCriarUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(criarEncaixeDto)
+  }
+);}
+
+
+
+export type confirmarAgendamentoControllerConfirmarResponse200 = {
+  data: AgendamentoDto
+  status: 200
+}
+
+export type confirmarAgendamentoControllerConfirmarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type confirmarAgendamentoControllerConfirmarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type confirmarAgendamentoControllerConfirmarResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type confirmarAgendamentoControllerConfirmarResponse409 = {
+  data: ProblemDetailsDto
+  status: 409
+}
+
+export type confirmarAgendamentoControllerConfirmarResponseSuccess = (confirmarAgendamentoControllerConfirmarResponse200) & {
+  headers: Headers;
+};
+export type confirmarAgendamentoControllerConfirmarResponseError = (confirmarAgendamentoControllerConfirmarResponse400 | confirmarAgendamentoControllerConfirmarResponse401 | confirmarAgendamentoControllerConfirmarResponse404 | confirmarAgendamentoControllerConfirmarResponse409) & {
+  headers: Headers;
+};
+
+export type confirmarAgendamentoControllerConfirmarResponse = (confirmarAgendamentoControllerConfirmarResponseSuccess | confirmarAgendamentoControllerConfirmarResponseError)
+
+export const getConfirmarAgendamentoControllerConfirmarUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/confirmacao`
+}
+
+/**
+ * Registra que o paciente confirmou presença: passa de AGENDADO para CONFIRMADO, grava data/hora e canal da confirmação e registra a troca no histórico, com o usuário do Shell como responsável.
+ * @summary Confirmar agendamento (US-04)
+ */
+export const confirmarAgendamentoControllerConfirmar = async (id: string,
+    confirmarAgendamentoDto: ConfirmarAgendamentoDto, options?: Parameters<typeof customFetch>[1]): Promise<confirmarAgendamentoControllerConfirmarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<confirmarAgendamentoControllerConfirmarResponse>(getConfirmarAgendamentoControllerConfirmarUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(confirmarAgendamentoDto)
+  }
+);}
+
+
+
 export type registrarChegadaControllerRegistrarResponse200 = {
   data: AgendamentoDto
   status: 200
@@ -899,6 +1045,154 @@ return customFetch<cancelarAgendamentoControllerCancelarResponse>(getCancelarAge
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
     body: JSON.stringify(cancelarAgendamentoDto)
+  }
+);}
+
+
+
+export type vinculoControllerVincularResponse200 = {
+  data: AgendamentoDto
+  status: 200
+}
+
+export type vinculoControllerVincularResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type vinculoControllerVincularResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type vinculoControllerVincularResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type vinculoControllerVincularResponse409 = {
+  data: ProblemDetailsDto
+  status: 409
+}
+
+export type vinculoControllerVincularResponseSuccess = (vinculoControllerVincularResponse200) & {
+  headers: Headers;
+};
+export type vinculoControllerVincularResponseError = (vinculoControllerVincularResponse400 | vinculoControllerVincularResponse401 | vinculoControllerVincularResponse404 | vinculoControllerVincularResponse409) & {
+  headers: Headers;
+};
+
+export type vinculoControllerVincularResponse = (vinculoControllerVincularResponseSuccess | vinculoControllerVincularResponseError)
+
+export const getVinculoControllerVincularUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/vinculo`
+}
+
+/**
+ * Registra o estudante que participa do atendimento e o preceptor responsável, sem trocar o estado. Estudante exige preceptor ("É necessário um preceptor responsável"). Sem estudante, o vínculo é removido. Só antes ou no início do atendimento (AGENDADO, CONFIRMADO, CHEGOU, EM_ATENDIMENTO).
+ * @summary Vincular estudante e preceptor ao atendimento (US-11)
+ */
+export const vinculoControllerVincular = async (id: string,
+    vincularEstudanteDto: VincularEstudanteDto, options?: Parameters<typeof customFetch>[1]): Promise<vinculoControllerVincularResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<vinculoControllerVincularResponse>(getVinculoControllerVincularUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(vincularEstudanteDto)
+  }
+);}
+
+
+
+export type remarcarAgendamentoControllerRemarcarResponse201 = {
+  data: AgendamentoDto
+  status: 201
+}
+
+export type remarcarAgendamentoControllerRemarcarResponse400 = {
+  data: ProblemDetailsDto
+  status: 400
+}
+
+export type remarcarAgendamentoControllerRemarcarResponse401 = {
+  data: ProblemDetailsDto
+  status: 401
+}
+
+export type remarcarAgendamentoControllerRemarcarResponse404 = {
+  data: ProblemDetailsDto
+  status: 404
+}
+
+export type remarcarAgendamentoControllerRemarcarResponse409 = {
+  data: ConflitoAoAgendarProblemDto
+  status: 409
+}
+
+export type remarcarAgendamentoControllerRemarcarResponseSuccess = (remarcarAgendamentoControllerRemarcarResponse201) & {
+  headers: Headers;
+};
+export type remarcarAgendamentoControllerRemarcarResponseError = (remarcarAgendamentoControllerRemarcarResponse400 | remarcarAgendamentoControllerRemarcarResponse401 | remarcarAgendamentoControllerRemarcarResponse404 | remarcarAgendamentoControllerRemarcarResponse409) & {
+  headers: Headers;
+};
+
+export type remarcarAgendamentoControllerRemarcarResponse = (remarcarAgendamentoControllerRemarcarResponseSuccess | remarcarAgendamentoControllerRemarcarResponseError)
+
+export const getRemarcarAgendamentoControllerRemarcarUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/agendamentos/${id}/remarcacao`
+}
+
+/**
+ * Cria um novo agendamento AGENDADO no slot escolhido (mesmas regras do POST /agendamentos), ligado ao original por agendamentoOrigemId, e passa o original para REMARCADO com o motivo no histórico. Responde com o novo agendamento. Se o novo horário não estiver livre, nada muda.
+ * @summary Remarcar agendamento (US-09)
+ */
+export const remarcarAgendamentoControllerRemarcar = async (id: string,
+    remarcarAgendamentoDto: RemarcarAgendamentoDto, options?: Parameters<typeof customFetch>[1]): Promise<remarcarAgendamentoControllerRemarcarResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<remarcarAgendamentoControllerRemarcarResponse>(getRemarcarAgendamentoControllerRemarcarUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(remarcarAgendamentoDto)
   }
 );}
 
@@ -1459,7 +1753,7 @@ export const getPerfilControllerMeUrl = () => {
 }
 
 /**
- * Retorna o perfil de acesso do usuário na Agenda (RECEPCAO ou PROFISSIONAL) e, quando aplicável, o UUID do profissional no Cadastro (DS-63). Em modo desenvolvimento (PERFIL_PROVIDER=mock), o perfil pode ser simulado via cabeçalho X-Dev-Perfil.
+ * Retorna o perfil de acesso do usuário na Agenda (RECEPCAO ou PROFISSIONAL), decidido pelos cargos do Keycloak único que o Shell envia, e, quando aplicável, o UUID do profissional no Cadastro (DS-63). Em modo desenvolvimento (PERFIL_PROVIDER=mock), o perfil pode ser simulado via cabeçalho X-Dev-Perfil.
  * @summary Obter perfil de negócio do usuário autenticado
  */
 export const perfilControllerMe = async ( options?: Parameters<typeof customFetch>[1]): Promise<perfilControllerMeResponse> => {

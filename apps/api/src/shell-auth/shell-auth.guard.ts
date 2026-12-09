@@ -5,7 +5,44 @@ import { APP_CONFIG, type AppConfig } from '../config/app.config';
 import { SHELL_PUBLIC_KEY } from './shell-auth.decorators';
 import type { ShellUser } from './shell-auth.types';
 
-interface ShellMeResponse { user?: Partial<ShellUser>; }
+interface ShellMeUser {
+  id?: unknown;
+  name?: unknown;
+  email?: unknown;
+  role?: unknown;
+  realmRoles?: unknown;
+  roles?: unknown;
+}
+
+interface ShellMeResponse { user?: ShellMeUser; }
+
+/** Lista de textos não vazios, sem repetição; qualquer outra coisa vira lista vazia. */
+function listaDeCargos(valor: unknown): string[] {
+  if (!Array.isArray(valor)) return [];
+  const cargos = valor.filter((item): item is string => typeof item === 'string').map((item) => item.trim());
+  return [...new Set(cargos.filter((item) => item !== ''))];
+}
+
+/**
+ * Monta o usuário da Agenda a partir da resposta do /api/v1/auth/me do Shell, ou devolve null
+ * quando falta identidade (id, nome ou e-mail). O papel e os cargos não são conferidos aqui:
+ * a Agenda aceita qualquer cargo do Keycloak único, e o perfil é decidido em
+ * apps/api/src/perfil/cargos.ts. Os cargos vêm de `realmRoles` (ou de `roles`, se o Shell
+ * usar esse nome).
+ */
+export function usuarioDoShell(user: ShellMeUser | undefined): ShellUser | null {
+  if (!user || typeof user.id !== 'string' || typeof user.name !== 'string' || typeof user.email !== 'string') {
+    return null;
+  }
+  const cargos = listaDeCargos(user.realmRoles);
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: typeof user.role === 'string' ? user.role : '',
+    cargos: cargos.length > 0 ? cargos : listaDeCargos(user.roles),
+  };
+}
 
 @Injectable()
 export class ShellAuthGuard implements CanActivate {
@@ -28,19 +65,11 @@ export class ShellAuthGuard implements CanActivate {
     if (response.status === 401 || response.status === 403) throw new UnauthorizedException('Identidade inválida.');
     if (!response.ok) throw new ServiceUnavailableException('O Shell não pôde validar a identidade.');
     const payload = (await response.json()) as ShellMeResponse;
-    const user = payload.user;
-    // Papéis aceitos: USER/ADMIN (originais) + RECEPCAO/PROFISSIONAL (DS-65, adicionados de forma aditiva).
-    // [VALIDAR com o time do Shell] Remover esta ampliação se DS-65 não for implementada.
-    const papeis_aceitos = ['USER', 'ADMIN', 'RECEPCAO', 'PROFISSIONAL'];
-    if (!user || typeof user.id !== 'string' || typeof user.name !== 'string' || typeof user.email !== 'string' || !papeis_aceitos.includes(user.role ?? '')) {
+    const usuario = usuarioDoShell(payload.user);
+    if (!usuario) {
       throw new ServiceUnavailableException('O Shell retornou uma identidade inválida.');
     }
-    (request as Request & { shellUser?: ShellUser }).shellUser = {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      role: user.role as ShellUser['role'],
-    };
+    (request as Request & { shellUser?: ShellUser }).shellUser = usuario;
     return true;
   }
 }

@@ -33,6 +33,8 @@ export const TRANSICOES_PERMITIDAS: Record<StatusAgendamento, StatusAgendamento[
 };
 
 export const CAMPOS_DA_TRANSICAO = [
+  'confirmadoEm',
+  'canalConfirmacao',
   'chegadaEm',
   'inicioAtendimentoEm',
   'fimAtendimentoEm',

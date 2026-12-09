@@ -21,6 +21,7 @@ import {
 } from '../agendamento-detalhe/formatacao';
 import { LinkSalaVirtual, salaVirtualAberta, SeloRemoto } from '../agendamento-detalhe/sala-virtual';
 import { EncerrarAtendimentoAcao, IniciarAtendimentoAcao } from './acoes-de-atendimento';
+import { VincularEstudanteAcao } from './vincular-estudante';
 import './meus-atendimentos-page.css';
 
 /** Estados que já não pertencem ao dia de atendimento do profissional. */
@@ -168,6 +169,9 @@ export function MeusAtendimentosPage() {
                   <p className="t08-tipo">
                     {textoTipoAtendimento(agendamento.tipoAtendimento)}
                   </p>
+                  {agendamento.estudante && (
+                    <p className="t08-estudante">Estudante: {agendamento.estudante} (você é o preceptor)</p>
+                  )}
                 </div>
               </div>
 
@@ -184,6 +188,14 @@ export function MeusAtendimentosPage() {
                 <EncerrarAtendimentoAcao
                   agendamentoId={agendamento.id}
                   status={agendamento.status}
+                  onConcluida={aoConcluir}
+                  onErro={aoFalhar}
+                />
+                <VincularEstudanteAcao
+                  agendamentoId={agendamento.id}
+                  status={agendamento.status}
+                  estudanteAtual={agendamento.estudante}
+                  preceptorId={profissionalId}
                   onConcluida={aoConcluir}
                   onErro={aoFalhar}
                 />

@@ -1,0 +1,18 @@
+# Mantém o contexto do build pequeno e sem segredos (issue #1).
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/*.tsbuildinfo
+apps/web/.mf
+apps/web/@mf-types
+.env
+.env.*
+!.env.example
+.git
+.vscode
+.agent
+.pi
+tmp
+output
+playground

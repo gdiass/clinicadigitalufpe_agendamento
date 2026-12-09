@@ -101,3 +101,19 @@ Este comando executa:
 3. Build estático do Frontend (`apps/web build`)
 4. Verificação de Divergência de Contrato (`api:check`)
 5. Verificação de Integridade de Documentação (`docs:check`)
+
+---
+
+## 📒 5. Cenários do caderno ponta a ponta (DS-71)
+
+`apps/api/test/caderno.e2e-spec.ts` percorre a API na ordem em que a clínica usa o módulo (disponibilidade → agenda → agendamento → ações → agenda de novo) e cobre os cenários obrigatórios do caderno:
+
+| Cenário | O que confere |
+| :--- | :--- |
+| Jornada presencial | agendar → chegada → iniciar → encerrar, com o histórico `AGENDADO → CHEGOU → EM_ATENDIMENTO → REALIZADO` e a agenda refletindo o estado |
+| Conflito de agenda | slot já ocupado (`HORARIO_INDISPONIVEL` com sugestões), paciente em dois profissionais (`CONFLITO_PACIENTE`) e disponibilidade sobreposta |
+| No-show | falta depois do horário, falta bloqueada antes do horário e agendamento com falta sem chegada |
+| Cancelamento | o horário volta a ficar livre na hora e o cancelado não recebe outras ações |
+| Remoto | sala virtual no detalhe e na agenda, modalidade errada recusada e jornada remota até `REALIZADO` |
+
+Os cenários que precisam do dia de hoje (chegada só vale no dia) criam a disponibilidade para daqui a alguns minutos e são pulados perto da meia-noite. Rodam no job `validate-and-test` do GitLab, junto com os outros e2e (`pnpm --dir apps/api test:e2e`). As telas têm os cenários de cada história nos testes do `apps/web`.

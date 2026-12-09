@@ -16,6 +16,7 @@ vi.mock('@/lib/api-client', () => ({
   }),
   agendaControllerObter: vi.fn(),
   criarAgendamentoControllerCriar: vi.fn(),
+  vinculoControllerVincular: vi.fn(),
   cadastroControllerListarProfissionais: vi.fn().mockResolvedValue({
     status: 200,
     data: [
