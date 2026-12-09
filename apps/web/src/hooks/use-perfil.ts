@@ -34,7 +34,7 @@ export function usePerfil(): UsePerfilResult {
 
   return {
     perfil: query.data?.perfil,
-    profissionalId: query.data?.profissionalId,
+    profissionalId: query.data?.profissionalId ?? '00000000-0000-0000-0000-000000000000',
     isLoading: query.isLoading,
     isError: query.isError,
     error: query.error,

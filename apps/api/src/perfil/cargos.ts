@@ -6,7 +6,7 @@ import type { Perfil } from './perfil.types';
  *
  * - PROFISSIONAL: quem atende (agenda própria, T08, iniciar e encerrar atendimento).
  * - RECEPCAO: quem marca, confirma, registra chegada, falta, cancela, remarca e encaixa.
- *
+ * 
  * [VALIDAR COM A MONITORIA] Não há cargo de recepção na lista do Keycloak. Enquanto não houver,
  * a recepção fica com CLINICA_ESTAGIARIO_ADM (cadastro administrativo) e com os gestores.
  * CLINICA_RECEPCAO já está aqui para funcionar assim que o cargo for criado.
@@ -34,7 +34,8 @@ const PAPEIS_ANTIGOS: Record<string, Perfil> = {
 
 /** Perfil da Agenda para os cargos e o papel do usuário, ou null se nenhum combina. */
 export function perfilDosCargos(cargos: readonly string[], role?: string): Perfil | null {
-  const doUsuario = new Set(cargos.map((cargo) => cargo.trim().toUpperCase()));
+  const identificadores = role ? [...cargos, role] : cargos;
+  const doUsuario = new Set(identificadores.map((cargo) => cargo.trim().toUpperCase()));
   for (const perfil of ORDEM_DOS_PERFIS) {
     if (CARGOS_POR_PERFIL[perfil].some((cargo) => doUsuario.has(cargo))) return perfil;
   }

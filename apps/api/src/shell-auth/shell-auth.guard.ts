@@ -27,20 +27,19 @@ function listaDeCargos(valor: unknown): string[] {
  * Monta o usuário da Agenda a partir da resposta do /api/v1/auth/me do Shell, ou devolve null
  * quando falta identidade (id, nome ou e-mail). O papel e os cargos não são conferidos aqui:
  * a Agenda aceita qualquer cargo do Keycloak único, e o perfil é decidido em
- * apps/api/src/perfil/cargos.ts. Os cargos vêm de `realmRoles` (ou de `roles`, se o Shell
- * usar esse nome).
+ * apps/api/src/perfil/cargos.ts. Os cargos vêm de `realmRoles` e/ou `roles`.
  */
 export function usuarioDoShell(user: ShellMeUser | undefined): ShellUser | null {
   if (!user || typeof user.id !== 'string' || typeof user.name !== 'string' || typeof user.email !== 'string') {
     return null;
   }
-  const cargos = listaDeCargos(user.realmRoles);
+  const cargos = listaDeCargos([...listaDeCargos(user.realmRoles), ...listaDeCargos(user.roles)]);
   return {
     id: user.id,
     name: user.name,
     email: user.email,
     role: typeof user.role === 'string' ? user.role : '',
-    cargos: cargos.length > 0 ? cargos : listaDeCargos(user.roles),
+    cargos,
   };
 }
 
