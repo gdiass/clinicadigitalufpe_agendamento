@@ -25,6 +25,8 @@ Trocar de `mock` para `http` não exige mudança no front-end, que usa apenas o 
 
 ## Rotas expostas pela Agenda
 
+| `GET /api/v1/cadastro/pacientes?termo=...` | Pesquisa pacientes por nome ou CNS, com no mínimo 2 caracteres (T02) |
+
 Todas exigem autenticação via Shell, como as demais rotas.
 
 | Rota | Descrição |
@@ -33,7 +35,7 @@ Todas exigem autenticação via Shell, como as demais rotas.
 | `GET /api/v1/cadastro/servicos` | Lista os serviços (filtros da T01 e T09) |
 | `GET /api/v1/cadastro/clinicas` | Lista as clínicas (filtros da T01 e T09) |
 
-A busca de paciente não tem rota nesta tarefa. Ela será exposta na DS-17, usando `buscarPacientes(termo)` e `obterPaciente(id)`, que já existem na interface.
+A busca de paciente é exposta em `GET /api/v1/cadastro/pacientes?termo=...`. Ela procura por nome (parcial, sem diferenciar acentos nem maiúsculas) ou por CNS, e exige pelo menos 2 caracteres. Se nada for encontrado, a resposta é uma lista vazia. A Agenda só consulta pacientes e nunca cria um paciente, porque o cadastro pertence ao módulo de Cadastro. A rota usa `buscarPacientes(termo)` da interface.
 
 ## Campos que esperamos do Time 01
 
