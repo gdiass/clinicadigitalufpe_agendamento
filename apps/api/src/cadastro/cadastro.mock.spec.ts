@@ -23,14 +23,19 @@ describe('CadastroMockProvider', () => {
       expect(resultado.map((p) => p.id)).toEqual([PAC_CARLOS_ID]);
     });
 
-        it('encontra paciente pelo número do CNS', async () => {
+    it('encontra paciente pelo número do CNS', async () => {
       const resultado = await provider.buscarPacientes('700000000000001');
       expect(resultado.map((p) => p.id)).toEqual([PAC_CARLOS_ID]);
     });
 
+    it('com número, só aceita o CNS inteiro e não devolve por pedaço', async () => {
+      expect(await provider.buscarPacientes('70000000000')).toEqual([]);
+      expect(await provider.buscarPacientes('0000000001')).toEqual([]);
+    });
+
     it('não devolve paciente sem CNS quando a busca é por número', async () => {
-      const resultado = await provider.buscarPacientes('70000000000');
-      expect(resultado).toHaveLength(3);
+      const resultado = await provider.buscarPacientes('700000000000003');
+      expect(resultado.map((p) => p.id)).toEqual([PAC_MARIA_ID]);
       expect(resultado.map((p) => p.id)).not.toContain(PAC_MARIA_HOMONIMA_ID);
     });
 

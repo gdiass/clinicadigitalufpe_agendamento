@@ -109,3 +109,100 @@ describe('Cadastro (e2e) — pacientes cadastrados pela recepção chegam ao Nov
     expect(agendamento.body.paciente).toEqual({ id: paciente.body.id });
   });
 });
+
+describe('Pacientes (e2e) — US-02 pesquisar paciente', () => {
+  let app: INestApplication;
+
+  function pesquisar(termo: string) {
+    return request(app.getHttpServer()).get(ROTA).query({ termo });
+  }
+
+  beforeAll(async () => {
+    app = await criarAppE2E();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('Cenário: paciente encontrado — devolve nome, data de nascimento e CNS', async () => {
+    const resposta = await pesquisar('Carlos Sou');
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body).toEqual([
+      {
+        id: '00000000-0000-4000-a000-000000000020',
+        nome: 'Carlos Souza Teste',
+        dataNascimento: '1985-03-12',
+        cns: '700000000000001',
+      },
+    ]);
+  });
+
+  it('encontra pelo CNS completo', async () => {
+    const resposta = await pesquisar('700000000000001');
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body.map((p: { id: string }) => p.id)).toEqual(['00000000-0000-4000-a000-000000000020']);
+  });
+
+  it('um pedaço do CNS não devolve ninguém', async () => {
+    const resposta = await pesquisar('70000000000');
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body).toEqual([]);
+  });
+
+  it('ignora acento e maiúsculas', async () => {
+    const resposta = await pesquisar('LUÃNA');
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body).toHaveLength(1);
+  });
+
+  it('Cenário: homônimos — devolve as duas pessoas, com datas de nascimento diferentes', async () => {
+    const resposta = await pesquisar('Maria Teste');
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body.map((p: { id: string }) => p.id)).toEqual([
+      '00000000-0000-4000-a000-000000000022',
+      '00000000-0000-4000-a000-000000000023',
+    ]);
+    expect(resposta.body.map((p: { dataNascimento: string }) => p.dataNascimento)).toEqual(['1978-11-03', '2001-02-18']);
+  });
+
+  it('Cenário: falha — paciente não encontrado devolve 200 com lista vazia', async () => {
+    const resposta = await pesquisar('Maria Inexistente');
+
+    expect(resposta.status).toBe(200);
+    expect(resposta.body).toEqual([]);
+  });
+
+  it('recusa termo com 1 caractere (400)', async () => {
+    const resposta = await pesquisar('C');
+
+    expect(resposta.status).toBe(400);
+    expect(resposta.headers['content-type']).toContain('application/problem+json');
+    expect(resposta.body.code).toBe('VALIDATION_ERROR');
+    expect(resposta.body.errors).toHaveProperty('termo');
+  });
+});
+
+describe('Pacientes (e2e) — acesso sem login', () => {
+  let appSemLogin: INestApplication;
+
+  beforeAll(async () => {
+    appSemLogin = await criarAppE2E({ autenticado: false });
+  });
+
+  afterAll(async () => {
+    await appSemLogin?.close();
+  });
+
+  it('recusa com 401 quem chega sem login e não devolve nenhum paciente', async () => {
+    const resposta = await request(appSemLogin.getHttpServer()).get(ROTA).query({ termo: 'Carlos' });
+
+    expect(resposta.status).toBe(401);
+    expect(resposta.body).not.toBeInstanceOf(Array);
+  });
+});

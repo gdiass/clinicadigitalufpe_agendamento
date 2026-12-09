@@ -41,7 +41,6 @@ const PACIENTES: Paciente[] = [
     dataNascimento: '1978-11-03',
     cns: '700000000000003',
   },
-  
   {
     id: '00000000-0000-4000-a000-000000000023',
     nome: 'Maria Teste Oliveira',
@@ -71,11 +70,15 @@ export class CadastroMockProvider implements CadastroProvider {
     if (busca === '') {
       return [];
     }
+    // Só números = o usuário digitou um CNS: exige o número inteiro,
+    // para um pedaço do número não trazer o paciente errado.
+    if (/^\d+$/.test(busca)) {
+      return this.pacientes.filter((paciente) => paciente.cns === busca);
+    }
     return this.pacientes.filter(
       (paciente) =>
         normalizar(paciente.nome).includes(busca)
-        || (paciente.nomeCivil ? normalizar(paciente.nomeCivil).includes(busca) : false)
-        || (paciente.cns ?? '').includes(busca),
+        || (paciente.nomeCivil ? normalizar(paciente.nomeCivil).includes(busca) : false),
     );
   }
 

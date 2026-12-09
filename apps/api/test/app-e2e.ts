@@ -16,19 +16,23 @@ export const USUARIO_E2E: ShellUser = {
 
 /**
  * Sobe a API inteira (AppModule + mesma configuração do main.ts) contra o banco
- * de DATABASE_URL. Só o ShellAuthGuard é trocado, porque o Shell não roda nos
- * testes: todo request entra autenticado como USUARIO_E2E.
+ * de DATABASE_URL. Por padrão só o ShellAuthGuard é trocado, porque o Shell não
+ * roda nos testes: todo request entra autenticado como USUARIO_E2E.
+ * Com `autenticado: false` vale o guard de verdade, para testar o 401.
  */
-export async function criarAppE2E(): Promise<INestApplication> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(ShellAuthGuard)
-    .useValue({
+export async function criarAppE2E({ autenticado = true }: { autenticado?: boolean } = {}): Promise<INestApplication> {
+  const builder = Test.createTestingModule({ imports: [AppModule] });
+
+  if (autenticado) {
+    builder.overrideProvider(ShellAuthGuard).useValue({
       canActivate: (context: ExecutionContext) => {
         context.switchToHttp().getRequest().shellUser = USUARIO_E2E;
         return true;
       },
-    })
-    .compile();
+    });
+  }
+
+  const moduleRef = await builder.compile();
 
   const app = moduleRef.createNestApplication({ logger: false });
   configureApp(app);
