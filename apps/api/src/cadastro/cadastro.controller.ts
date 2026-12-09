@@ -12,7 +12,7 @@ export class CadastroController {
     @Inject(CADASTRO_PROVIDER_TOKEN)
     private readonly cadastro: CadastroProvider,
   ) {}
-  
+
   @Get('pacientes')
   @ApiOperation({
     summary: 'Pesquisar pacientes (US-02)',

@@ -14,7 +14,12 @@ export function useBuscaPacientes(termoDigitado: string) {
     return () => window.clearTimeout(temporizador);
   }, [termoDigitado]);
 
+  const digitado = termoDigitado.trim();
+  // "assentado" = o que a pessoa digitou já é o termo usado na busca.
+  const assentado = digitado === termo;
   const habilitada = termo.length >= TERMO_MINIMO;
+  // Resultado de um termo antigo não aparece enquanto a pessoa ainda está digitando.
+  const mostrarResultado = assentado && habilitada;
 
   const query = useQuery({
     queryKey: ['cadastro', 'pacientes', termo],
@@ -29,9 +34,9 @@ export function useBuscaPacientes(termoDigitado: string) {
   });
 
   return {
-    pacientes: query.data ?? [],
-    buscando: habilitada && query.isFetching,
-    erro: query.isError,
-    semResultado: habilitada && query.isSuccess && query.data.length === 0,
+    pacientes: mostrarResultado ? (query.data ?? []) : [],
+    buscando: digitado.length >= TERMO_MINIMO && (!assentado || query.isFetching),
+    erro: mostrarResultado && query.isError,
+    semResultado: mostrarResultado && query.isSuccess && query.data.length === 0,
   };
 }
