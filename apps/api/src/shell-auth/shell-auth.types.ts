@@ -10,9 +10,8 @@ export interface ShellUser {
   role: string;
   /**
    * Cargos do Keycloak único (realm `clinicadigital`), como o Shell envia em `realmRoles`
-   * no /api/v1/auth/me: CLINICA_MEDICO, CLINICA_PROFISSIONAL_SAUDE, NUTES_GESTOR etc.
-   * Lista vazia quando o Shell não manda cargos. A tradução para perfil da Agenda está em
-   * apps/api/src/perfil/cargos.ts.
+   * e/ou `roles` no /api/v1/auth/me. A tradução para perfil da Agenda está em
+   * apps/api/src/perfil/cargos.ts. Lista vazia quando o Shell não manda cargos.
    */
   cargos: string[];
 }

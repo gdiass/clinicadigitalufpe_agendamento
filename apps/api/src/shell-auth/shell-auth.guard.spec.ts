@@ -35,6 +35,17 @@ describe('usuarioDoShell', () => {
     expect(usuarioDoShell({ ...IDENTIDADE, role: 'USER', roles: ['CLINICA_MEDICO'] })?.cargos).toEqual(['CLINICA_MEDICO']);
   });
 
+  it('combina cargos de realmRoles e roles sem repetição', () => {
+    expect(
+      usuarioDoShell({
+        ...IDENTIDADE,
+        role: 'USER',
+        realmRoles: ['user', 'CLINICA_GESTOR'],
+        roles: ['CLINICA_GESTOR', 'NUTES_GESTOR'],
+      })?.cargos,
+    ).toEqual(['user', 'CLINICA_GESTOR', 'NUTES_GESTOR']);
+  });
+
   it('não recusa papel que não conhece', () => {
     expect(usuarioDoShell({ ...IDENTIDADE, role: 'CLINICA_MEDICO_TELESAUDE' })?.role).toBe('CLINICA_MEDICO_TELESAUDE');
   });

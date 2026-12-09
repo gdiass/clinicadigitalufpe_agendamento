@@ -121,8 +121,27 @@ describe('ShellPerfilProvider', () => {
     },
   );
 
+  it.each([
+    ['CLINICA_MEDICO', 'PROFISSIONAL'],
+    ['CLINICA_PROFISSIONAL_SAUDE', 'PROFISSIONAL'],
+    ['CLINICA_MEDICO_TELESAUDE', 'PROFISSIONAL'],
+    ['CLINICA_ALUNO_SAUDE', 'PROFISSIONAL'],
+    ['CLINICA_RECEPCAO', 'RECEPCAO'],
+    ['CLINICA_ESTAGIARIO_ADM', 'RECEPCAO'],
+    ['CLINICA_GESTOR', 'RECEPCAO'],
+    ['NUTES_GESTOR', 'RECEPCAO'],
+  ])('cargo %s no campo role vira perfil %s', (role, perfil) => {
+    expect(provider.obterPerfil({ ...userBase, role }).perfil).toBe(perfil);
+  });
+
   it('com cargos dos dois perfis, vale o de profissional (médico que também é gestor)', () => {
     expect(provider.obterPerfil(comCargos('CLINICA_GESTOR', 'CLINICA_MEDICO')).perfil).toBe('PROFISSIONAL');
+  });
+
+  it('aplica a precedência também quando os cargos vêm de cargos e role', () => {
+    expect(
+      provider.obterPerfil({ ...userBase, role: 'CLINICA_MEDICO', cargos: ['CLINICA_GESTOR'] }).perfil,
+    ).toBe('PROFISSIONAL');
   });
 
   it('compara o nome do cargo sem diferenciar maiúsculas', () => {

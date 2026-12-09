@@ -1,6 +1,6 @@
 # Cargos do Keycloak único e perfis da Agenda
 
-O Keycloak único da Clínica Digital (realm `clinicadigital`, em https://clindig.cin.ufpe.br/auth) define os cargos de todos os módulos. A Agenda não fala com o Keycloak: o Shell autentica o usuário e o `GET /api/v1/auth/me` dele devolve o papel (`role`, hoje `USER` ou `ADMIN`) e a lista de cargos do Keycloak em `realmRoles`.
+O Keycloak único da Clínica Digital (realm `clinicadigital`, em https://clindig.cin.ufpe.br/auth) define os cargos de todos os módulos. A Agenda não fala com o Keycloak: o Shell autentica o usuário e o `GET /api/v1/auth/me` dele devolve o papel (`role`) e a lista de cargos do Keycloak em `realmRoles` e/ou `roles`.
 
 ## Como a Agenda usa os cargos
 
@@ -12,9 +12,9 @@ O Keycloak único da Clínica Digital (realm `clinicadigital`, em https://clindi
 | `PROFISSIONAL` | `CLINICA_MEDICO`, `CLINICA_PROFISSIONAL_SAUDE`, `CLINICA_MEDICO_TELESAUDE`, `CLINICA_ALUNO_SAUDE` |
 | `RECEPCAO` | `CLINICA_RECEPCAO`, `CLINICA_ESTAGIARIO_ADM`, `CLINICA_GESTOR`, `NUTES_GESTOR` |
 
-Quem tem cargos dos dois perfis (por exemplo, um médico que também é gestor) entra como `PROFISSIONAL`, porque a T08 e a agenda própria só funcionam com esse perfil. Os papéis antigos `RECEPCAO` e `PROFISSIONAL` no campo `role` continuam valendo para quem testa com o Shell antigo.
+Quem tem cargos dos dois perfis (por exemplo, um médico que também é gestor) entra como `PROFISSIONAL`, porque a T08 e a agenda própria só funcionam com esse perfil. Para compatibilidade com diferentes versões do Shell, os oito cargos são reconhecidos tanto nas listas de cargos quanto no campo `role`. Os perfis antigos `RECEPCAO` e `PROFISSIONAL` no campo `role` também continuam valendo.
 
-**[VALIDAR COM A MONITORIA]** Não há cargo de recepção no Keycloak. Enquanto ele não existir, a recepção fica com `CLINICA_ESTAGIARIO_ADM` e os gestores. `CLINICA_RECEPCAO` já está na tabela para funcionar quando for criado. Para mudar, edite só `CARGOS_POR_PERFIL` e `ORDEM_DOS_PERFIS` em `cargos.ts`.
+Para alterar esse mapeamento, edite `CARGOS_POR_PERFIL` e `ORDEM_DOS_PERFIS` em `apps/api/src/perfil/cargos.ts`.
 
 ## Desenvolvimento
 
