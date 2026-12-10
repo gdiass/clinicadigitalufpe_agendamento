@@ -1,72 +1,66 @@
-# Guia do Módulo de Referência (Tasks) e Criação de Novos Módulos
+# Guia do Módulo de Agendamento
 
-Este documento explica como o módulo de referência pedagógica `tasks` está estruturado e fornece instruções detalhadas sobre como **estudar**, **renomear**, **remover** ou **criar novos módulos** sobre o template AppStart.
+Este documento define o módulo de domínio atualmente implementado e as convenções para evoluí-lo.
 
----
+## Estrutura
 
-## 🏛️ Arquitetura do Módulo de Referência
+- API: `apps/api/src/agenda`, `disponibilidades` e `agendamentos`;
+- Cadastro: `apps/api/src/cadastro`;
+- Perfil: `apps/api/src/perfil`;
+- Integração Shell: `apps/api/src/shell-auth`;
+- Telessaúde: `apps/api/src/telessaude`;
+- MFE: `apps/web/src/pages` e componentes compartilhados.
 
-O módulo `tasks` implementa um ciclo CRUD completo ponta a ponta com padrões de produção:
+## Capacidades do módulo
 
-1. **Persistência (Prisma ORM & PostgreSQL):**
-   - Entidade `Task` com chaves estrangeiras, índices e tipos enumerados (`TaskStatus`, `TaskPriority`).
-   - Suporte a **Remoção Lógica (*Soft Delete*)** através do campo `deletedAt`.
-   - Relação de propriedade com o perfil do usuário (`UserProfile`).
+- cadastro de disponibilidade e geração de slots;
+- agenda do dia com horários livres e agendamentos;
+- criação de agendamento com conflitos de profissional e paciente;
+- confirmação, chegada, início/fim, falta, cancelamento e remarcação;
+- encaixes fora de slot dentro dos limites configurados;
+- vinculação de estudante e preceptor;
+- salas virtuais opcionais para atendimento remoto.
 
-2. **Regras de Negócio e Autorização:**
-   - **Controle de Propriedade (*Ownership*):** Usuários comuns (`USER`) só podem consultar, editar e excluir suas próprias tarefas. Usuários administradores (`ADMIN`) possuem visão global.
-   - **Validação de Prazos:** A data limite (`dueDate`) não pode ser definida no passado na criação ou alteração.
-   - **Transição de Estados:** Tarefas com status `COMPLETED` não podem ter títulos ou descrições alteradas sem antes serem reabertas (`PENDING` ou `IN_PROGRESS`).
+## Perfis
 
-3. **Contrato OpenAPI & Cliente Tipado:**
-   - DTOs anotados com `@ApiProperty()` e `class-validator` em `apps/api/src/tasks/task.dto.ts`.
-   - Geração automática de endpoints no cliente frontend via `pnpm api:generate` (Orval).
+### Recepção
 
-4. **Interface Web (React + TanStack Query):**
-   - Listagem paginada com busca por texto, filtros de status/prioridade e ordenação sincronizados na URL.
-   - Formulários com validação rigorosa usando **React Hook Form** e **Zod**.
-   - Estados visuais completos: Carregamento (*Loading*), Vazio (*Empty*), Erro (*Error*) e Sucesso (*ActionFeedback*).
+Pode consultar a agenda multiprofissional e executar marcação, confirmação, chegada, falta, cancelamento, remarcação e encaixe.
 
----
+### Profissional
 
-## 🔄 Como Renomear o Módulo
+Pode consultar sua agenda e executar ações clínicas disponíveis em seus atendimentos.
 
-Caso deseje transformar o módulo `tasks` em outro domínio (ex.: `projects`, `products`, `orders`):
+O mapeamento de cargos está em [integracoes/cargos-keycloak.md](integracoes/cargos-keycloak.md).
 
-1. **Renomear Entidade no Prisma:**
-   - No arquivo `apps/api/prisma/schema.prisma`, renomeie o modelo `model Task` para `model Project`.
-   - Crie uma migration versionada e aplique com `pnpm db:migrate`.
-   - Execute `pnpm --dir apps/api exec prisma generate --schema prisma/schema.prisma`.
+## Convenções de API
 
-2. **Renomear Módulo no Backend:**
-   - Renomeie o diretório `apps/api/src/tasks/` para `apps/api/src/projects/`.
-   - Atualize os nomes das classes (`ProjectsModule`, `ProjectsController`, `ProjectsService`, `CreateProjectDto`).
-   - Atualize a importação em `apps/api/src/app.module.ts`.
+- rotas protegidas usam `ShellAuthGuard`;
+- usuário autenticado chega por `@CurrentUser()`;
+- perfil de negócio chega pelo provider configurado em `PERFIL_PROVIDER`;
+- ações sobre estado usam `AgendamentoEstadoService`;
+- conflitos retornam `409` e `ProblemDetails`;
+- validações usam `400`;
+- recursos inexistentes usam `404`;
+- horários são calculados no fuso da clínica.
 
-3. **Regenerar Contrato e Cliente:**
-   - Execute `pnpm api:generate`.
+## Convenções MFE
 
-4. **Renomear Página no Frontend:**
-   - Renomeie `apps/web/src/pages/tasks-page.tsx` para `apps/web/src/pages/projects-page.tsx`.
-   - Atualize as rotas em `apps/web/src/App.tsx` e o menu em `apps/web/src/components/layout/auth-layout.tsx`.
+- todas as rotas públicas internas começam em `/schedules`;
+- chamadas usam `customFetch`;
+- estado remoto usa TanStack Query;
+- formulários usam React Hook Form e Zod;
+- integração com navegação do Shell usa `MfeRouteSyncer`;
+- o modo `5174` pode desativar proteção visual para facilitar desenvolvimento standalone.
 
----
+## Evolução segura
 
-## 🗑️ Como Remover o Módulo Limpamente
+Ao adicionar uma ação:
 
-Se você preferir iniciar sua aplicação a partir de uma base totalmente limpa:
-
-1. **Remover no Backend:**
-   - Exclua o diretório `apps/api/src/tasks/`.
-   - Em `apps/api/src/app.module.ts`, remova a importação e o módulo `TasksModule` do array `imports`.
-   - No `apps/api/prisma/schema.prisma`, remova o `model Task`, os enums `TaskStatus`/`TaskPriority` e o campo `tasks Task[]` em `UserProfile`.
-   - Crie uma migration de exclusão ou reset com `pnpm db:migrate`.
-
-2. **Remover no Frontend:**
-   - Exclua `apps/web/src/pages/tasks-page.tsx` e `apps/web/src/pages/tasks-page.spec.tsx`.
-   - Remova a rota `/tasks` em `apps/web/src/App.tsx`.
-   - Remova o link de Tarefas em `apps/web/src/components/layout/auth-layout.tsx`.
-
-3. **Regenerar e Validar:**
-   - Execute `pnpm api:generate`.
-   - Execute `pnpm --dir apps/api test && pnpm --dir apps/web test && pnpm --dir apps/web build && pnpm api:check`.
+1. crie uma pasta própria em `apps/api/src/agendamentos/acoes/<acao>/`;
+2. registre controller e provider em `acoes/index.ts`;
+3. use transição central e histórico;
+4. adicione DTO, testes unitários e E2E;
+5. regenere OpenAPI e cliente;
+6. adicione rota/tela no MFE;
+7. atualize o catálogo em [architecture-overview.md](architecture-overview.md).

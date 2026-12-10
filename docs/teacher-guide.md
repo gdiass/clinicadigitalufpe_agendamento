@@ -1,81 +1,37 @@
-# Guia do docente para o AppStart
+# Guia do docente
 
 ## Objetivo
 
-Permitir que docentes e monitores preparem rapidamente projetos derivados para equipes ou turmas, mantendo a base do template intacta e reduzindo variações de infraestrutura entre grupos.
+Orientar docentes e monitores no uso deste repositório como módulo MFE + API da plataforma Clínica Digital.
 
-## Diretriz central
+## Estrutura da turma
 
-O AppStart é **high-opinionated**. Isso significa que a equipe docente decide previamente:
-- banco;
-- autenticação;
-- organização estrutural;
-- scripts de setup;
-- convenções básicas.
+- Shell disponível e autenticado;
+- API da Agenda com PostgreSQL próprio;
+- MFE integrado em `/schedules`;
+- Cadastro em `mock` ou em ambiente integrado;
+- Telessaúde em `mock` até existir contrato real.
 
-A intenção é deslocar o foco do aluno para análise, domínio, testes e evolução do software.
+O docente não deve pedir que as equipes repliquem login, OIDC, Keycloak ou sessão local dentro da Agenda.
 
-## Estratégia recomendada
-
-- mantenha um clone limpo do template;
-- gere um projeto derivado por equipe ou grupo;
-- use nomes previsíveis para diretórios e bancos;
-- padronize portas e credenciais demo quando necessário;
-- trate o Keycloak como infraestrutura do template, não como conteúdo obrigatório de aprendizagem inicial.
-
-## Exemplo por equipe
+## Laboratório
 
 ```bash
-./setup.sh \
-  --name equipe-alpha \
-  --dir ../equipe-alpha \
-  --description "Projeto da equipe Alpha" \
-  --db-name equipe_alpha \
-  --admin-email admin@equipe-alpha.local \
-  --skip-install
-```
-
-Depois, cada equipe pode executar:
-
-```bash
-cd ../equipe-alpha
-corepack enable
-pnpm install
+cp .env.example .env
 pnpm setup
 pnpm dev
 ```
 
-O `pnpm setup` prepara PostgreSQL, renderiza o realm e sobe o Keycloak com os usuários demo.
+Valide `SHELL_BASE_URL`, `VITE_SHELL_BASE_URL`, `DATABASE_URL`, `PERFIL_PROVIDER` e `CADASTRO_PROVIDER`.
 
-## Papel do docente na baseline alvo com Keycloak
+## Avaliação recomendada
 
-Na arquitetura definida pelo SRD:
-- o Keycloak deve vir pré-configurado;
-- realm, clients, roles e usuários demo devem nascer automaticamente;
-- o aluno não deve precisar acessar o console administrativo para iniciar o desenvolvimento do domínio.
+- integração correta com `@CurrentUser()` e `ShellAuthGuard`;
+- perfis derivados dos cargos institucionais;
+- regras de conflito e transição testadas;
+- migrations versionadas;
+- contrato OpenAPI sincronizado;
+- navegação MFE preservada em `/schedules`;
+- documentação atualizada.
 
-O docente deve intervir no Keycloak apenas quando:
-- quiser demonstrar conceitos de identidade e federação;
-- precisar ajustar usuários demo para a turma;
-- estiver validando a infraestrutura do template.
-
-## Sugestões para laboratório
-
-- prefira Linux ou WSL2 quando possível;
-- valide Docker, Node.js e pnpm antes da aula;
-- distribua um padrão de portas se os alunos compartilharem a mesma máquina;
-- se o laboratório tiver rede lenta, considere rodar o scaffolding com `--skip-install` e instalar depois.
-
-## Troubleshooting rápido
-
-### Diretório não vazio
-Escolha outro diretório ou remova os arquivos antigos antes de rodar o script.
-
-### Falta de dependências
-Peça ao aluno para executar `bash ./check_dependencies.sh` e corrigir os itens faltantes.
-
-### Erro no bootstrap
-Confirme se o `.env` foi gerado corretamente e se o Docker está saudável antes de rodar `pnpm setup`.
-
-### Diferença entre infraestrutura e fluxo BFF
-A infraestrutura, o provisionamento inicial do Keycloak, as rotas BFF e a sessão local já fazem parte da baseline. A integração visual do frontend permanece como entrega incremental. O aluno não deve reinventar essa camada por conta própria.
+Execute `pnpm check:all` para validar a baseline técnica.

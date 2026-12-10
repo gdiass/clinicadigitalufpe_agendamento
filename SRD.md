@@ -1,5 +1,7 @@
 # AppStart — Documento de Requisitos de Software
 
+> Nota de contexto arquitetural: este SRD foi preservado como documento histórico e pedagógico do template que originou o repositório. A arquitetura implementada hoje é a de um módulo MFE + API da Clínica Digital: a identidade, autenticação e sessão pertencem ao Shell externo; este módulo não mantém Keycloak, BFF OIDC próprio ou sessão opaca local.
+
 **Título:** Software Requirements Document (SRD) — AppStart NestJS/React  
 **Versão:** 1.0  
 **Estado:** Baseline proposta  

@@ -1,6 +1,6 @@
-# Estratégia e Guia de Testes do AppStart
+# Estratégia e Guia de Testes da Agenda
 
-O **AppStart** adota uma estratégia de testes em pirâmide para garantir estabilidade, segurança e facilidade de depuração para alunos e mantenedores.
+O módulo de Agenda adota uma estratégia em pirâmide adaptada ao fluxo MFE + API + Shell.
 
 ---
 
@@ -8,8 +8,8 @@ O **AppStart** adota uma estratégia de testes em pirâmide para garantir estabi
 
 ```mermaid
 flowchart TD
-    E2E["Testes Ponta a Ponta (E2E / Smoke)\nFluxo completo OIDC + Sessão + Navegação"]
-    INT["Testes de Integração & Segurança\nGuards, Policies, Filtros RFC 7807, CSRF"]
+    E2E["Testes Ponta a Ponta (E2E / Smoke)\nShell + MFE + API + banco"]
+    INT["Testes de Integração & Segurança\nShellAuthGuard, perfis, filtros e conflitos"]
     UNIT["Testes Unitários (Base Forte)\nServices, Regras de Negócio, Componentes React, Schemas Zod"]
 
     UNIT --> INT

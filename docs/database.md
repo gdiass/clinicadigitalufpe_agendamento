@@ -36,7 +36,7 @@ NODE_ENV=production DATABASE_URL="postgresql://..." pnpm db:deploy
 
 ## Reset destrutivo de desenvolvimento
 
-Para reconstruir integralmente PostgreSQL e Keycloak no ambiente local:
+Para reconstruir o banco local do módulo:
 
 ```bash
 docker compose down -v

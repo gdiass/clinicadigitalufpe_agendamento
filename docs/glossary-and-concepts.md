@@ -1,11 +1,11 @@
 # Glossário e Conceitos Fundamentais
 
-Este documento serve como material de consulta e apoio pedagógico para alunos e desenvolvedores entenderem os principais conceitos técnicos utilizados no **AppStart**.
+Este documento serve como material de consulta para entender os conceitos técnicos usados no módulo de Agendamento hospedado pelo Shell.
 
 ---
 
 ### 1. BFF (Backend for Frontend)
-Um padrão de arquitetura em que o backend atua como um mediador seguro para o frontend. Em vez de a SPA receber tokens JWT confidenciais e comunicá-los diretamente, o backend lida com a autenticação com o provedor e emite para o navegador apenas cookies HTTP-only opacos.
+Um padrão em que o backend atua como mediador seguro para o frontend. Na arquitetura atual, a identidade não é criada pela API da Agenda: o Shell realiza o fluxo institucional e a API consulta o Shell para validar cada requisição.
 
 ### 2. OIDC (OpenID Connect) & OAuth 2.0
 - **OAuth 2.0:** Protocolo de autorização que permite conceder acesso a recursos sem expor a senha do usuário.
@@ -15,7 +15,7 @@ Um padrão de arquitetura em que o backend atua como um mediador seguro para o f
 Mecanismo de segurança para fluxos de autorização OIDC/OAuth que previne ataques de interceptação de código de autorização através da geração dinâmica de um *code_verifier* e *code_challenge*.
 
 ### 4. CSRF (Cross-Site Request Forgery)
-Tipo de ataque no qual um site malicioso induz o navegador do usuário a executar ações indesejadas em uma aplicação web na qual o usuário está atualmente autenticado. No AppStart, a proteção é garantida por cookies `SameSite=Lax` e pelo `CsrfGuard` em todas as mutações (`POST`, `PUT`, `PATCH`, `DELETE`).
+Tipo de ataque no qual um site malicioso induz o navegador do usuário a executar ações indesejadas em uma aplicação autenticada. Mutações protegidas devem preservar os mecanismos de cookies e CSRF definidos pelo Shell e pela API.
 
 ### 5. RFC 7807 (Problem Details for HTTP APIs)
 Padrão internacional da IETF que define um formato JSON legível por humanos e estruturado para transportar detalhes de erros em respostas HTTP (contendo campos como `type`, `title`, `status`, `detail` e `instance`).

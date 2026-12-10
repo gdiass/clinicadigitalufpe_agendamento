@@ -1,6 +1,6 @@
 # Guia de Operações, Observabilidade e Troubleshooting
 
-Este documento descreve os mecanismos de saúde, correlação, logs e resolução de problemas da API do **AppStart**.
+Este documento descreve os mecanismos de saúde, correlação, logs e resolução de problemas da API do módulo de **Agendamento**.
 
 ---
 
@@ -89,6 +89,6 @@ A API suporta integração opcional com plataformas de monitoramento de exceçõ
 | Sintoma | Causa Provável | Solução |
 | :--- | :--- | :--- |
 | `/health/ready` retorna 503 | Banco de dados PostgreSQL parado ou inacessível | Execute `pnpm db:up` ou verifique `DATABASE_URL` no `.env`. |
-| Erro OIDC no login (`/api/v1/auth/callback`) | Keycloak indisponível ou realm não importado | Execute `pnpm auth:up` e verifique `KEYCLOAK_BASE_URL`. |
+| Identidade não validada pela API (`401/503`) | Shell indisponível, cookie ausente ou `SHELL_BASE_URL` incorreta | Verifique o Shell e a rota `GET /api/v1/auth/me`. |
 | Erro 403 em mutações autenticadas | Falha na validação de origem (CSRF) | Verifique se `WEB_BASE_URL` coincide com a URL de onde o frontend faz as requisições. |
 | Divergência de cliente na CI (`pnpm api:check`) | Contrato da API alterado sem atualizar o cliente | Execute `pnpm api:generate` localmente e comite as alterações geradas. |
