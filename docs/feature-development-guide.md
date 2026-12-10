@@ -1,112 +1,107 @@
-# Guia de Desenvolvimento de Novas Funcionalidades
+# Guia de Desenvolvimento de Funcionalidades
 
-Este guia explica como adicionar novos módulos e funcionalidades ao template **AppStart** seguindo o fluxo de engenharia de software correto e profissional.
+Este guia aplica-se à evolução do módulo de Agendamento hospedado pelo Shell.
 
----
-
-## 🎯 As 5 Etapas de Construção de um Módulo
+## Fluxo recomendado
 
 ```mermaid
 flowchart LR
-    E1["1. Banco & Prisma\n(schema + migration)"] --> E2["2. Backend NestJS\n(DTOs + Service + Controller)"]
-    E2 --> E3["3. Contrato OpenAPI\n(pnpm api:generate)"]
-    E3 --> E4["4. Interface React\n(TanStack Query + Zod)"]
-    E4 --> E5["5. Testes & Validação\n(pnpm check:all)"]
+  E1["1. História e regras"] --> E2["2. Prisma/migration"]
+  E2 --> E3["3. DTOs/service/controller"]
+  E3 --> E4["4. OpenAPI/cliente"]
+  E4 --> E5["5. Rotas MFE/UI"]
+  E5 --> E6["6. Testes e documentação"]
 ```
 
----
+## 1. Definir integração e perfil
 
-### Passo 1: Modelagem Relacional & Migrations (Prisma)
-1. Abra `apps/api/prisma/schema.prisma` e adicione o novo modelo.
-2. Certifique-se de incluir:
-   - Identificador UUID: `id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`.
-   - Vínculo de propriedade: `ownerId String @db.Uuid` e `owner UserProfile @relation(...)`.
-   - Remoção lógica: `deletedAt DateTime?` com índice `@@index([deletedAt])`.
-   - Timestamps: `createdAt DateTime @default(now())` e `updatedAt DateTime @updatedAt`.
-3. Crie a migration SQL versionada em `apps/api/prisma/migrations/YYYYMMDD_<nome_modulo>/migration.sql` com consultas SQL numeradas.
-4. Aplique a migration:
-   ```bash
-   pnpm db:migrate
-   pnpm --dir apps/api exec prisma generate --schema prisma/schema.prisma
-   ```
-5. **Validação do Passo 1:** Teste a criação da tabela no PostgreSQL:
-   ```bash
-   PGPASSWORD=appstart_dev_password_change_me psql -h localhost -p 5433 -U appstart -d appstart -c "\d sua_tabela"
-   ```
+Antes de implementar:
 
----
+- confirme se a funcionalidade pertence à Agenda ou a outro módulo;
+- identifique `RECEPCAO`, `PROFISSIONAL` ou uso conjunto;
+- confirme se usa dados do Shell, Cadastro, Telessaúde ou apenas banco local;
+- registre estados, transições, conflitos e mensagens esperadas;
+- escolha o prefixo de rota `/api/v1/schedules/...` no fluxo integrado.
 
-### Passo 2: Backend NestJS (DTOs, Service & Controller)
-1. Crie o diretório em `apps/api/src/<modulo>/`.
-2. Defina os DTOs com `class-validator` e anotações `@ApiProperty()` do Swagger:
-   - `create-<modulo>.dto.ts`
-   - `update-<modulo>.dto.ts`
-   - `<modulo>.dto.ts` (DTO de saída)
-   - `list-<modulo>-query.dto.ts` (estendendo `PaginationQueryDto`)
-3. Implemente o `<modulo>.service.ts`:
-   - Regras de validação de negócio específicas.
-   - Aplicação de controle de ownership: `where: { ownerId: user.id, deletedAt: null }` (permitindo bypass para `ADMIN`).
-   - Remoção lógica: `deletedAt = new Date()`.
-4. Crie os testes unitários do serviço em `<modulo>.service.spec.ts`.
-5. Implemente o `<modulo>.controller.ts`:
-   - Anote com `@ApiTags('<modulo>')` e `@ApiBearerAuth()`.
-   - Injete o usuário logado com `@CurrentUser() user: SafeUserProfile`.
-6. Registre o módulo em `<modulo>.module.ts` e importe-o no `apps/api/src/app.module.ts`.
-7. **Validação do Passo 2:** Execute os testes do backend:
-   ```bash
-   pnpm --dir apps/api test
-   ```
+Autorização efetiva deve ser validada pela API. Proteções apenas no MFE são de UX, não segurança.
 
----
+## 2. Modelar dados
 
-### Passo 3: Sincronização do Contrato OpenAPI & Cliente TypeScript
-1. Regenere a especificação OpenAPI e o cliente Orval:
-   ```bash
-   pnpm api:generate
-   ```
-2. Verifique se o contrato está 100% sincronizado:
-   ```bash
-   pnpm api:check
-   ```
-3. O arquivo `openapi.json` e os hooks/funções em `apps/web/src/lib/api-client/` agora contêm as chamadas tipadas do seu novo módulo.
+Edite `apps/api/prisma/schema.prisma` e crie uma migration versionada:
 
----
-
-### Passo 4: Interface Web React & UX
-1. Crie a tela em `apps/web/src/pages/<modulo>-page.tsx`.
-2. Integre com **TanStack React Query**:
-   ```typescript
-   const { data, isLoading, isError, refetch } = useQuery({
-     queryKey: ['<modulo>', { page, search }],
-     queryFn: async () => {
-       const res = await moduloControllerFindAll({ page, pageSize: 10, search });
-       return res.data;
-     },
-   });
-   ```
-3. Crie formulários tipados com **React Hook Form** e **Zod**:
-   ```typescript
-   const formSchema = z.object({
-     title: z.string().min(3).max(150),
-   });
-   ```
-4. Trate os estados de UX utilizando os componentes padronizados:
-   - `<LoadingState />` para carregamento.
-   - `<EmptyState />` quando a lista estiver vazia.
-   - `<ErrorState onRetry={...} />` para falhas na API.
-   - `<ActionFeedback />` para notificações de sucesso/erro.
-5. Adicione a rota em `apps/web/src/App.tsx` e o item de navegação no `apps/web/src/components/layout/auth-layout.tsx`.
-6. Crie o teste de componente em `apps/web/src/pages/<modulo>-page.spec.tsx`.
-
----
-
-### Passo 5: Validação Final e Checklist de Entrega
-Execute a suíte de verificação integrada completa:
 ```bash
+pnpm db:migrate
+pnpm --dir apps/api exec prisma generate --schema prisma/schema.prisma
+```
+
+Use UUIDs, timestamps e índices compatíveis com o modelo existente. Regras críticas de banco devem usar constraints ou migrations SQL quando o Prisma não puder representá-las, como ocorrências de sobreposição e ocupação única de slots.
+
+## 3. Implementar backend
+
+Organize arquivos por funcionalidade em `apps/api/src/<area>/`:
+
+- DTOs de entrada e saída com `class-validator` e `@ApiProperty`;
+- service com regras de domínio e transações;
+- controller com `@Controller`;
+- `@CurrentUser()` para obter `ShellUser`;
+- `ShellAuthGuard` para proteger rotas;
+- módulo registrado em `app.module.ts`.
+
+Não consulte diretamente o Keycloak na API da Agenda. Use `SHELL_BASE_URL`.
+
+Para ações sobre agendamento, utilize a convenção já existente em `apps/api/src/agendamentos/acoes/`: service de transição central, campos permitidos e histórico de estado.
+
+## 4. Sincronizar contrato
+
+```bash
+pnpm api:generate
+pnpm api:check
+```
+
+Confirme que `openapi.json` inclui cada rota e que o cliente gerado em `apps/web/src/lib/api-client/` foi atualizado. O cliente não deve ser editado manualmente.
+
+## 5. Evoluir o MFE
+
+- mantenha rotas iniciando em `/schedules`;
+- use `ProtectedRoute.requiredPerfil` para controlar a experiência;
+- use o `customFetch` para adicionar o prefixo do MFE e enviar cookies;
+- use TanStack Query para estado remoto;
+- use React Hook Form + Zod para formulários;
+- preserve sincronização com o Shell por `MfeRouteSyncer`;
+- trate estados de carregamento, vazio, erro e sucesso.
+
+No diretório local (`window.location.port === '5174'`), pode haver atalhos de desenvolvimento. Eles não devem substituir a proteção da API.
+
+## 6. Integrar serviços externos
+
+### Cadastro
+
+Use `CadastroProvider`. Não acople controladores ou serviços diretamente ao HTTP do Cadastro.
+
+```env
+CADASTRO_PROVIDER=mock
+# ou
+CADASTRO_PROVIDER=http
+CADASTRO_API_URL=https://cadastro.example
+```
+
+### Telessaúde
+
+Use `TelessaudeProvider`. A implementação atual é `mock`.
+
+```env
+TELESSAUDE_PROVIDER=mock
+```
+
+## 7. Validar
+
+```bash
+pnpm --dir apps/api test
+pnpm --dir apps/web test
+pnpm api:generate
+pnpm api:check
+pnpm docs:check
 pnpm check:all
 ```
-- [x] Testes unitários da API passando (`pnpm --dir apps/api test`).
-- [x] Testes unitários do frontend passando (`pnpm --dir apps/web test`).
-- [x] Build de produção do frontend sem erros de TypeScript (`pnpm --dir apps/web build`).
-- [x] Contrato OpenAPI e cliente Orval sincronizados (`pnpm api:check`).
-- [x] Integridade documental verificada (`pnpm docs:check`).
+
+Adicione testes unitários para regra de domínio e testes E2E para segurança, conflito e persistência. Atualize a arquitetura e o catálogo de rotas em `docs/architecture-overview.md`.

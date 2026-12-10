@@ -1,152 +1,127 @@
-# AppStart
+# Módulo de Agendamento — Clínica Digital UFPE
 
-Template pedagógico **high-opinionated** para um microfrontend de Tasks com **NestJS**, **React** e **PostgreSQL (Prisma ORM)**. A autenticação e a identidade são responsabilidade do Shell em `http://localhost:3000`.
+Este repositório contém o módulo **Agenda/Agendamento** da Clínica Digital UFPE como um módulo integrado por arquitetura de microfrontends:
 
----
+- **MFE**: aplicação React/Vite exposta pelo Module Federation em `/schedules`;
+- **API**: serviço NestJS que implementa disponibilidades, agenda, agendamentos e atendimento;
+- **Shell**: hospedeiro responsável pela autenticação, identidade, layout global e navegação;
+- **PostgreSQL**: persistência local do módulo, acessada por Prisma;
+- **Integrações**: perfil de usuário via cargos do Shell, dados do Cadastro e provedor de Telessaúde.
 
-## Destaques do Template
+O módulo não mantém login próprio em produção. A identidade é herdada do Shell em `SHELL_BASE_URL` (por padrão, `http://localhost:3000`) e a API valida cada requisição protegida por meio de `GET /api/v1/auth/me`.
 
-- **Identidade delegada ao Shell:** A API valida o autor de cada requisição consultando o Shell e não mantém login, Keycloak ou sessões locais.
-- **Tipagem Estrita Ponta a Ponta:** Contrato exportado em **OpenAPI 3.0** com geração automática de cliente TypeScript via **Orval** (`@/lib/api-client`).
-- **Interface React Moderna:** React 19, Vite 8, Tailwind CSS, tema claro/escuro com prevenção de *flicker*, gerenciamento de dados remotos com **TanStack Query** e formulários com **React Hook Form + Zod**.
-- **Governança de Dados:** Migrações versionadas, controle de propriedade (*ownership*) e remoção lógica (*soft delete*).
-- **Módulo CRUD de Referência:** Módulo `tasks` demonstrando fluxo ponta a ponta, regras de negócio e testes automatizados.
-- **Tutor de IA Integrado:** Skills pedagógicas em `.agent/skills/` que orientam o aluno passo a passo na criação de novos módulos.
+## Destaques
 
----
+- Identidade delegada ao Shell; o MFE não implementa login OIDC.
+- Microfrontend exposto em `/schedules`, com sincronização de navegação entre Shell e MFE.
+- API protegida por `ShellAuthGuard`, que valida cookie ou autorização no Shell.
+- Perfis de negócio derivados dos cargos enviados pelo Keycloak único da Clínica Digital.
+- Contrato OpenAPI 3.0 e cliente TypeScript gerado por Orval.
+- React 19, Vite 8, TanStack Query, React Hook Form e Zod.
+- Disponibilidades, slots, agenda, confirmações, encaixes, remarcações e ciclo de atendimento.
+- Integrações substituíveis: Cadastro por `mock` ou implementação HTTP futura; Telessaúde por `mock`.
 
-## Início Rápido
+## Início rápido
 
-### 1. Para criar o seu próprio projeto (Fluxo do Aluno)
-Recomendamos o uso do **GitHub Codespaces** para não precisar configurar nada na sua máquina.
-
-1. Clique no botão verde **"Use this template"** no topo desta página e crie o seu próprio repositório.
-2. Abra o repositório recém-criado no **Codespaces** (ou clone localmente).
-3. No terminal do VSCode, rode o comando mágico de configuração:
-
-```bash
-# O assistente vai renomear os arquivos, instalar dependências e subir o banco de dados
-bash ./setup.sh --in-place --bootstrap
-```
-O script fará algumas perguntas (nome do projeto, portas) e vai transformar esse template no seu projeto final de forma automática!
-
-> ⚠️ **Atenção no Codespaces:**
-> Se ao tentar fazer login o painel mostrar "Origem não permitida" ou "CORS error", é porque o backend foi feito para proteger contra acessos de URLs desconhecidas. Abra o seu arquivo `.env` e troque os `http://localhost` para as URLs públicas que o Codespaces gerou para você (mantendo as portas):
-> ```env
-> API_BASE_URL=https://NOME-DO-SEU-CODESPACE-3001.app.github.dev
-> WEB_BASE_URL=https://NOME-DO-SEU-CODESPACE-5174.app.github.dev
-> SHELL_BASE_URL=https://seu-shell.example.com
-> ```
-> Após alterar o `.env`, reinicie o servidor (`pnpm dev`) para ele ler as novas URLs!
-
----
-
-### 2. Para rodar e contribuir com o Template (Ambiente Local)
-Se você quer fazer alterações no template original em si, siga o fluxo de desenvolvimento local:
+Execute este módulo junto do Shell da Clínica Digital.
 
 ```bash
-# 1. Habilitar o pnpm e instalar as dependências do template
 corepack enable
 pnpm install
-
-# 2. Copiar variáveis de ambiente
 cp .env.example .env
-
-# 3. Executar setup completo (PostgreSQL + Migrations + Seed + Contratos)
 pnpm run setup
-
-# 4. Iniciar servidores de desenvolvimento (API + Web)
 pnpm dev
 ```
 
-O comando gera o cliente Prisma ao iniciar a API. No Windows, encerre uma API
-já em execução antes de iniciar outra, pois ela pode bloquear o motor do Prisma.
+O setup sobe PostgreSQL, aplica migrations e gera o seed e os artefatos da API. As URLs padrão são:
 
-Acesse a aplicação em: **[http://localhost:5174](http://localhost:5174)**  
-Documentação da API Swagger em: **[http://localhost:3001/api/v1/docs](http://localhost:3001/api/v1/docs)**
+| Recurso | URL |
+| --- | --- |
+| Shell integrado | `http://localhost:3000/schedules` |
+| MFE standalone | `http://localhost:5174` |
+| API | `http://localhost:3001/api/v1` |
+| Swagger | `http://localhost:3001/api/v1/docs` |
 
----
+O MFE standalone existe para desenvolvimento visual e testes, mas não fornece identidade real. O fluxo integrado deve ser aberto pelo Shell.
 
-## Espelhamento do GitLab para o GitHub
+Variáveis essenciais:
 
-O pipeline do GitLab espelha automaticamente o repositório para o GitHub após
-um merge na branch padrão. Para habilitar esse job:
+```env
+SHELL_BASE_URL=http://localhost:3000
+VITE_SHELL_BASE_URL=http://localhost:3000
+API_BASE_URL=http://localhost:3001
+WEB_BASE_URL=http://localhost:5174
+PERFIL_PROVIDER=shell
+CADASTRO_PROVIDER=mock
+TELESSAUDE_PROVIDER=mock
+```
 
-1. Crie no GitHub um repositório vazio, sem README, `.gitignore` ou licença.
-2. Crie um token do GitHub com permissão de escrita no conteúdo desse
-   repositório.
-3. Cadastre no GitLab, em **Settings > CI/CD > Variables**, as variáveis
-   protegidas:
-   - `GITHUB_TOKEN`: token do GitHub, marcado como **Masked** e **Protected**.
-   - `GITHUB_REPOSITORY`: ex: `nickusuario/clinicadigitalufpe_agendamento`, marcado como
-     **Protected**.
+Em ambiente integrado, `PERFIL_PROVIDER=shell` é o modo esperado. `mock` é exclusivo de desenvolvimento e permite selecionar um perfil pela interface ou pelo cabeçalho `X-Dev-Perfil`.
 
-O token não deve ser commitado no repositório. O job falha explicitamente se
-essas variáveis não estiverem configuradas ou se o repositório de destino ainda
-não existir.
-
-
----
-
-## Arquitetura do Sistema
+## Arquitetura
 
 ```text
-Browser (React SPA) <--- identidade ---> Shell (localhost:3000)
-                                      |
-                                      v
-                              NestJS Tasks API
-                                      |
-                                      v
-                              PostgreSQL (Prisma)
+Shell (3000)
+  |- autentica no Keycloak
+  |- fornece layout e sessão
+  |- hospeda o MFE /schedules
+  `- expõe /api/v1/auth/me
+
+MFE Agenda (5174)
+  |- React + TanStack Query
+  |- rotas /schedules/*
+  `- chama /api/v1/schedules/*
+              |
+              v
+       NestJS API (3001)
+              |
+              +--> PostgreSQL + Prisma
+              +--> Shell /auth/me
+              +--> Cadastro
+              `--> Telessaúde
 ```
 
----
+No navegador integrado, o caminho é reescrito pelo roteamento do Shell até a API do módulo. O MFE usa `credentials: 'include'`; o backend valida a sessão no Shell.
 
-## Documentação Técnica e Decisões (ADRs)
+## Estratégias de uso
 
-| Documento | Descrição |
-| :--- | :--- |
-| [docs/architecture-overview.md](file:///home/filipe/Documentos/Projetos/scaffolder/docs/architecture-overview.md) | Visão geral da arquitetura, topologia, diagramas Mermaid e catálogo de rotas |
-| [docs/feature-development-guide.md](file:///home/filipe/Documentos/Projetos/scaffolder/docs/feature-development-guide.md) | Guia prático passo a passo para criar novas funcionalidades |
-| [docs/testing-strategy-guide.md](file:///home/filipe/Documentos/Projetos/scaffolder/docs/testing-strategy-guide.md) | Pirâmide de testes, comandos, escopos e exemplos |
-| [docs/educator-guide.md](file:///home/filipe/Documentos/Projetos/scaffolder/docs/educator-guide.md) | Manual para professores, preparação de turmas e exercícios práticos |
-| [docs/reference-module-guidance.md](file:///home/filipe/Documentos/Projetos/scaffolder/docs/reference-module-guidance.md) | Guia do módulo de referência `tasks`, como renomear ou remover |
-| [docs/observability-and-troubleshooting.md](file:///home/filipe/Documentos/Projetos/scaffolder/docs/observability-and-troubleshooting.md) | Logs estruturados, correlação `requestId` e health checks |
-| [docs/glossary-and-concepts.md](file:///home/filipe/Documentos/Projetos/scaffolder/docs/glossary-and-concepts.md) | Glossário com explicações didáticas sobre BFF, OIDC, PKCE, CSRF e Soft Delete |
-| [docs/decisions/](file:///home/filipe/Documentos/Projetos/scaffolder/docs/decisions/) | Registros de Decisão de Arquitetura (ADR-001 a ADR-006) |
+- **Recepção:** agenda pacientes, gerencia confirmações, faltas, cancelamentos, remarcações e encaixes.
+- **Profissional:** consulta sua agenda, disponibilidade e atendimentos atribuídos.
+- **Cadastro:** fornece pacientes, profissionais, serviços e clínicas; em desenvolvimento usa o provider `mock`.
+- **Shell:** fornece identidade, cargos e sessão; não armazena regras da Agenda.
+- **API:** centraliza regras de conflito, estado, travas, limites e transições.
+- **MFE:** apresenta o fluxo e delega validação e autorização à API.
 
----
+Todas as chamadas mutáveis usam CSRF/cookies conforme os mecanismos do Shell. O frontend não deve implementar nem armazenar tokens do Keycloak.
 
-## Skills de Apoio ao Desenvolvedor (AI Agents)
-
-O repositório inclui skills pedagógicas prontas em `.agent/skills/`:
-- **`appstart-feature-tutor`:** Tutor interativo que conduz o aluno passo a passo na criação de novas funcionalidades com checkpoints de validação.
-- **`appstart-sync-docs`:** Sincronizador que audita e atualiza diagramas e documentações após alterações no código.
-- **`appstart-architecture-review`:** Auditor de conformidade arquitetural e segurança.
-
----
-
-## Mapa de Comandos do Repositório
+## Comandos
 
 ```bash
-# Desenvolvimento & Setup
-pnpm run setup          # Executa o provisionamento inicial completo
-pnpm dev            # Gera o cliente Prisma e inicia API (3001) e Web (5174)
-pnpm scaffold       # Scaffolding interativo para criar novos projetos derivados
-
-# Banco de Dados & Migrations
-pnpm db:up          # Sobe o PostgreSQL via Docker
-pnpm db:down        # Para o PostgreSQL mantendo os volumes
-pnpm db:migrate     # Aplica migrations do Prisma
-pnpm db:seed        # Executa o seed de dados
-pnpm db:studio      # Abre a interface visual do Prisma Studio
-
-# Contrato & Type-Safety
-pnpm api:generate   # Gera openapi.json e o cliente TypeScript via Orval
-pnpm api:check      # Valida se o cliente gerado está sincronizado com a API
-
-# Qualidade & Testes
-pnpm test           # Executa os testes do backend e frontend
-pnpm docs:check     # Valida a integridade dos guias, ADRs, rotas e modelos
-pnpm check:all      # Validação completa (testes + build + api:check + docs:check)
+pnpm dev            # API + MFE
+pnpm setup          # ambiente local completo
+pnpm db:up          # sobe PostgreSQL
+pnpm db:migrate     # aplica migrations
+pnpm db:seed        # carrega dados locais
+pnpm api:generate   # gera OpenAPI e cliente Orval
+pnpm api:check      # verifica contrato cliente/API
+pnpm test           # testes da API e do MFE
+pnpm docs:check     # integridade documental
+pnpm check:all      # validação completa
 ```
+
+## Documentação
+
+| Documento | Conteúdo |
+| --- | --- |
+| [docs/architecture-overview.md](docs/architecture-overview.md) | Topologia, domínio e catálogo de rotas |
+| [docs/architecture.md](docs/architecture.md) | Arquitetura efetiva e responsabilidades |
+| [docs/auth.md](docs/auth.md) | Sessão herdada do Shell e perfis da Agenda |
+| [docs/feature-development-guide.md](docs/feature-development-guide.md) | Evolução do módulo sem quebrar integração |
+| [docs/testing-strategy-guide.md](docs/testing-strategy-guide.md) | Estratégia e comandos de testes |
+| [docs/educator-guide.md](docs/educator-guide.md) | Orientação para docentes e monitoria |
+| [docs/reference-module-guidance.md](docs/reference-module-guidance.md) | Convenções do módulo de referência |
+| [docs/integracoes/cadastro.md](docs/integracoes/cadastro.md) | Integração com Cadastro |
+| [docs/integracoes/cargos-keycloak.md](docs/integracoes/cargos-keycloak.md) | Mapeamento de cargos para perfis |
+| [docs/observability-and-troubleshooting.md](docs/observability-and-troubleshooting.md) | Logs, correlação e diagnóstico |
+| [docs/glossary-and-concepts.md](docs/glossary-and-concepts.md) | Conceitos do Shell, MFE e domínio |
+| [docs/decisions/](docs/decisions/) | Decisões arquiteturais |

@@ -1,26 +1,29 @@
-# ADR-002: Sessões Opacas Persistidas em Banco de Dados (PostgreSQL)
+# ADR-002: Sessão Delegada ao Shell
 
 ## Status
-Aceito
+Aceito para o módulo atual
 
 ## Contexto
-Após a autenticação federada com o Keycloak, a aplicação precisa manter a sessão do usuário ativa entre requisições HTTP sucessivas. Poderíamos usar:
-1. **JWT Assinado em Cookie:** Sessão stateless sem armazenamento no servidor.
-2. **Sessões em Memória (ex.: Redis/In-Memory):** Rápido, mas adiciona mais uma dependência de infraestrutura na máquina do aluno.
-3. **Sessões Opacas no PostgreSQL (Prisma):** Identificador criptográfico aleatório armazenado em tabela relacional com hash do token, TTL e expiração.
+
+Durante a evolução inicial do template existiu a proposta de manter uma sessão opaca própria no PostgreSQL da aplicação. A arquitetura atual da Clínica Digital utiliza o Shell como único responsável pela sessão institucional.
 
 ## Decisão
-Adotamos **Sessões Opacas persistidas no PostgreSQL** através do modelo `Session` do Prisma:
-- O cookie `appstart_session` contém apenas um identificador opaco aleatório de 64 bytes hexadecimais.
-- O backend armazena o hash SHA-256 desse identificador (`tokenHash`), associado ao `userProfileId`, `expiresAt` e `lastUsedAt`.
-- No logout ou desativação de usuário, a sessão é revogada instantaneamente no banco (`DELETE FROM sessions WHERE ...`), garantindo encerramento imediato.
+
+- A Agenda não cria, persiste ou revoga sessões de usuário.
+- O MFE usa o cookie gerenciado pelo Shell.
+- A API valida a sessão consultando `SHELL_BASE_URL/api/v1/auth/me`.
+- O modelo local não deve conter credenciais, tokens ou identificadores de sessão do Shell.
+- Um cookie ou usuário retornado pelo Shell é válido apenas para a requisição validada.
 
 ## Consequências
-### Positivas
-- **Revogação Instantânea:** Diferente de JWTs stateless, se um administrador desativar uma conta ou se o usuário fizer logout, o acesso é cancelado no exato milissegundo.
-- **Simplicidade de Infraestrutura:** Reutiliza o mesmo PostgreSQL que já é necessário para a aplicação, sem exigir Redis ou serviços adicionais em ambiente didático.
-- **Auditoria de Sessões:** Facilita visualizar sessões ativas por usuário e implementar rotas como `/api/v1/auth/logout-all`.
 
-### Negativas / Mitigações
-- Requer uma consulta ao banco para validar a sessão em requisições autenticadas. Mitigada pelo índice btree em `sessions.tokenHash` e `sessions.expiresAt`, gerando tempo de resposta sub-milissegundo.
-- Necessidade de limpeza periódica de sessões expiradas, tratada pelo serviço de expiração e agendador.
+### Positivas
+- uma única autenticação serve todos os módulos;
+- menos duplicação de segurança e configuração;
+- Keycloak fica isolado no Shell;
+- logout e revogação usam o mecanismo central.
+
+### Negativas
+- a API depende da disponibilidade do Shell para cada validação;
+- a latência deve ser controlada por timeouts e observabilidade;
+- mudanças no contrato do `/auth/me` exigem coordenação entre Shell e módulos.

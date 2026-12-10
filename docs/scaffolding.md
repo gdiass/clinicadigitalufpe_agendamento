@@ -1,81 +1,37 @@
-# Scaffolding guiado do AppStart
+# Execução e provisionamento local
 
-O AppStart fornece um fluxo oficial para criar projetos derivados a partir do template sem editar manualmente arquivos estruturais.
+Este repositório não é um template standalone a ser renomeado e distribuído como novo projeto. Ele é o módulo de Agendamento integrado à plataforma Clínica Digital.
 
-## Objetivo pedagógico
+Os scripts `setup.sh` e `setup.mjs` podem preparar o ambiente local deste repositório, mas não substituem o provisionamento do Shell.
 
-O scaffolding existe para que alunos e docentes não precisem:
-- copiar arquivos manualmente;
-- ajustar nomes básicos do projeto em vários pontos;
-- preparar o `.env` do zero;
-- inicializar Git manualmente;
-- lembrar a ordem dos primeiros comandos.
+## Ambiente integrado
 
-## Uso interativo
+O ambiente de desenvolvimento precisa ter:
 
-```bash
-./setup.sh
-```
+- Shell ativo em `SHELL_BASE_URL`;
+- MFE disponível em `WEB_BASE_URL`;
+- API disponível em `API_BASE_URL`;
+- PostgreSQL exclusivo do módulo;
+- Cadastro configurado para `mock` ou para uma URL HTTP implementada;
+- Telessaúde configurado para `mock` ou provedor integrado.
 
-O script solicita:
-- nome do projeto em kebab-case;
-- diretório de destino;
-- descrição do projeto;
-- nome do banco em snake_case;
-- portas iniciais da API, frontend, PostgreSQL e Keycloak;
-- e-mail e nome do administrador inicial;
-- remote Git opcional.
-
-## Uso não interativo
+## Setup local
 
 ```bash
-./setup.sh \
-  --name meu-projeto \
-  --dir ../meu-projeto \
-  --description "Projeto da disciplina" \
-  --db-name meu_projeto \
-  --api-port 3001 \
-  --web-port 5174 \
-  --db-port 5433 \
-  --keycloak-port 8080 \
-  --admin-email admin@meu-projeto.local \
-  --admin-name "Administrador"
+cp .env.example .env
+pnpm setup
+pnpm dev
 ```
 
-## Flags úteis
+`pnpm setup` sobe ou prepara PostgreSQL, aplica migrations e executa seed conforme a configuração atual. `pnpm dev` inicia API e MFE.
 
-- `--skip-install`: não roda `pnpm install`
-- `--skip-git`: não executa `git init`
-- `--bootstrap`: roda `pnpm setup` ao final
-- `--git-remote <url>`: configura `origin`
-- `--help`: mostra a ajuda
+## Flags e scripts legado
 
-## O que o script faz hoje
+Scripts de scaffolding podem existir no repositório por origem histórica, porém não são o fluxo de integração atual. Alterações que renomeiam aplicação, banco ou URLs precisam preservar:
 
-1. valida pré-requisitos básicos do ambiente;
-2. copia o template para o diretório escolhido sem alterar a base original;
-3. gera `.env` a partir de `.env.example`;
-4. aplica os dados informados nos arquivos principais do projeto gerado;
-5. inicializa Git;
-6. instala dependências;
-7. informa os próximos passos.
-
-## Integração com Keycloak
-
-O projeto derivado recebe automaticamente:
-- banco da aplicação;
-- nome do banco do Keycloak;
-- nome do realm e do client;
-- credenciais dos usuários demo (`admin` e `user`);
-- variáveis `KEYCLOAK_*` no `.env`;
-- porta independente configurável por `--keycloak-port`.
-
-Com `--bootstrap`, o scaffolding também executa `pnpm setup`, que renderiza o realm e sobe PostgreSQL + Keycloak.
-
-## O que o script não faz automaticamente
-
-- não substitui o estudo da arquitetura do template;
-- não configura produção;
-- não remove a necessidade de revisar o `.env`;
-- não elimina a necessidade de `pnpm setup`, exceto quando `--bootstrap` é usado;
-- não implementa as rotas BFF da aplicação; ele prepara a infraestrutura de identidade.
+- prefixo `/schedules`;
+- nome de MFE `schedulesMfe`;
+- exposição `./App`;
+- `SHELL_BASE_URL`;
+- `VITE_SHELL_BASE_URL`;
+- relação com a API em `API_BASE_URL`.

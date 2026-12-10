@@ -1,77 +1,59 @@
-# Guia do Educador (Docentes e Monitores)
+# Guia do Educador
 
-O **AppStart** foi desenvolvido especificamente para apoiar cursos, disciplinas e workshops de desenvolvimento de software full stack moderno. Este guia orienta professores e monitores sobre como preparar turmas, avaliar projetos e propor atividades práticas.
+Este repositório é usado como módulo MFE + API da Clínica Digital UFPE. A turma deve aprender a preservar integração com o Shell, não a reimplementar autenticação local.
 
----
+## Objetivos
 
-## 👨‍🏫 1. Objetivos Pedagógicos do Template
+- compreender a separação Shell/MFE/API;
+- implementar regras de agendamento com transações e locks;
+- mapear cargos institucionais em perfis de negócio;
+- gerar e consumir contratos OpenAPI;
+- integrar serviços externos por providers substituíveis;
+- testar regras críticas, concorrência e autorização.
 
-Ao utilizar o AppStart, os alunos aprendem:
-1. **Arquitetura em Camadas e Separação de Responsabilidades:** Compreensão do papel de cada camada (Banco -> ORM -> Service -> Controller -> Contrato -> Cliente Gerado -> UI React).
-2. **Segurança de Identidade Moderna:** Uso do padrão BFF com Keycloak OIDC sem vazamento de tokens para a camada de visualização.
-3. **Tipagem Estrita Ponta a Ponta:** Eliminação de erros de contrato através de DTOs e geração estática OpenAPI + Orval.
-4. **Governança de Dados:** Uso de migrações versionadas, controle de propriedade (*ownership*) e remoção lógica (*soft delete*).
-5. **Padrões de Interface:** Gerenciamento de estado de servidor com TanStack Query e formulários declarativos com Zod.
+## Ambiente esperado
 
----
+- Node.js 24 e pnpm 9;
+- Docker e Docker Compose;
+- Shell da Clínica Digital acessível;
+- PostgreSQL do módulo;
+- Cadastro em modo `mock` até existir integração HTTP;
+- Telessaúde em modo `mock`.
 
-## 🛠️ 2. Preparação de Turmas e Instalação
+## Estratégia de trabalho
 
-### Requisitos Mínimos para Alunos
-- **Node.js:** Versão 24 ou superior.
-- **PNPM:** Versão 9 ou superior (`npm install -g pnpm`).
-- **Docker & Docker Compose:** Para execução local do PostgreSQL e Keycloak.
+As equipes devem trabalhar por histórias independentes, limitando arquivos compartilhados:
 
-### Script de Inicialização Rápida (1 Comando)
-Os alunos devem clonar o template e rodar na raiz:
-```bash
-pnpm setup
-```
-O script `setup.mjs`:
-- Valida o ambiente do sistema operacional e versões instaladas.
-- Cria o `.env` inicial a partir do `.env.example`.
-- Sobe o contêiner do PostgreSQL (`pnpm db:up`).
-- Renderiza e sobe o Keycloak com o Realm configurado (`pnpm auth:up`).
-- Aplica as migrations do Prisma (`pnpm db:migrate`).
-- Executa o seed de dados (`pnpm db:seed`).
-- Gera a especificação OpenAPI e o cliente frontend (`pnpm api:generate`).
+- migrations e schema;
+- `apps/api/src/agendamentos/acoes/index.ts`;
+- `docs/architecture-overview.md`;
+- `openapi.json` e artefatos Orval gerados.
 
-Para iniciar os servidores de desenvolvimento:
-```bash
-pnpm dev
-```
-Acesse a aplicação em `http://localhost:5174`.
+O Shell e o Keycloak não fazem parte da alteração principal da equipe do módulo.
 
----
+## Exercícios sugeridos
 
-## 📝 3. Exercícios Práticos Sugeridos para Alunos
+1. Criar uma ação de agendamento nova seguindo o padrão de `acoes/`.
+2. Modificar um limite de encaixe ou acrescentar uma regra de transição.
+3. Trocar o provider de Cadastro de `mock` para uma implementação HTTP controlada por testes.
+4. Acrescentar um novo perfil ou cargo e manter os testes de mapeamento.
+5. Cobrir um conflito entre profissional e paciente em concorrência.
 
-### Exercício 1: Criação de um Novo Módulo Completo
-- **Desafio:** Implementar um módulo de *Projetos*, *Cursos* ou *Produtos*.
-- **Critérios de Aceite:**
-  - Modelo Prisma com `ownerId` e `deletedAt`.
-  - Migration versionada com consultas SQL numeradas.
-  - Endpoints REST com `TasksService` e `TasksController` protegidos por autenticação.
-  - Geração do cliente Orval e exibição em tela React com paginação, busca e filtros.
-  - Testes unitários cobrindo o serviço e a página.
+## Avaliação
 
-### Exercício 2: Extensão de Regras de Negócio
-- **Desafio:** No módulo `tasks`, implementar a regra: *"Tarefas com prioridade URGENTE devem obrigatoriamente possuir uma data limite (dueDate) definida para até no máximo 7 dias no futuro."*
-- **Critérios de Aceite:**
-  - Validação no `TasksService` lançando `BadRequestException`.
-  - Teste unitário correspondente em `tasks.service.spec.ts`.
-  - Mensagem de feedback visível na interface do usuário.
+Use a validação automática:
 
----
-
-## 📊 4. Checklist de Avaliação e Correção Automática
-
-Você pode rodar uma verificação rápida e objetiva no repositório de qualquer aluno:
 ```bash
 pnpm check:all
 ```
-O script verifica automaticamente:
-1. Se todos os testes unitários do aluno estão passando (`apps/api test` e `apps/web test`).
-2. Se o build do frontend compila sem erros de tipos TypeScript (`apps/web build`).
-3. Se os contratos OpenAPI estão sincronizados com a API (`api:check`).
-4. Se a integridade documental foi mantida (`docs:check`).
+
+Critérios mínimos:
+
+- a API valida identidade no Shell;
+- o frontend não implementa login próprio;
+- a rota MFE usa `/schedules`;
+- perfil e cargos são testados;
+- regras críticas têm testes unitários ou E2E;
+- migrations são versionadas;
+- OpenAPI e cliente estão sincronizados;
+- documentação do catálogo de rotas está atualizada.

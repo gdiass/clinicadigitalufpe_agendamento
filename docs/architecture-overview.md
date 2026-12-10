@@ -1,6 +1,6 @@
-# Visão Geral da Arquitetura do AppStart
+# Visão Geral da Arquitetura do módulo de Agendamento
 
-O **AppStart** é um template pedagógico de arquitetura de software full stack projetado para ensinar padrões profissionais de engenharia de software, segurança de identidade (OIDC/Keycloak), tipagem ponta a ponta e separação de responsabilidades.
+Este repositório é o módulo MFE + API de **Agendamento** da plataforma Clínica Digital UFPE. Ele demonstra integração com o Shell, tipagem ponta a ponta, persistência transacional e integração com serviços institucionais.
 
 ---
 
@@ -8,50 +8,54 @@ O **AppStart** é um template pedagógico de arquitetura de software full stack 
 
 ```mermaid
 flowchart TD
-    subgraph Cliente["Navegador do Usuário"]
-        SPA["React SPA (Vite + TanStack Query)"]
+    subgraph Cliente["Navegador"]
+        SHELL["Shell + layout institucional"]
+        MFE["MFE Agenda /schedules"]
     end
 
-    subgraph BackendBFF["Backend for Frontend (NestJS)"]
-        API["API REST (/api/v1)"]
-        AUTH["Auth Controller (OIDC + Sessões)"]
-        OBS["Observabilidade (Logs, RequestId, Health)"]
+    subgraph Backend["API do módulo"]
+        API["NestJS /api/v1"]
+        AUTH["ShellAuthGuard"]
+        OBS["Logs, RequestId, Health"]
     end
 
-    subgraph Infraestrutura["Infraestrutura de Dados & Identidade"]
-        PG[("PostgreSQL\n(Perfis, Sessões, Tasks)")]
-        KC["Keycloak IdP\n(Realm AppStart / OIDC)"]
+    subgraph Integracoes["Integrações"]
+        SHELLAUTH["Shell /auth/me"]
+        CADASTRO["Cadastro"]
+        TEL["Telessaúde"]
     end
 
-    SPA <-->|"Cookies HttpOnly\n(appstart_session)"| BackendBFF
-    AUTH <-->|"OIDC Authorization Code + PKCE"| KC
+    PG[("PostgreSQL\nAgenda")]
+    SHELL --> MFE
+    MFE <-->|"cookies + REST"| API
+    AUTH <-->|"validação de identidade"| SHELLAUTH
     API <-->|"Prisma ORM"| PG
+    API --> CADASTRO
+    API --> TEL
 ```
 
 ---
 
-## 🔐 2. Fluxo de Autenticação OIDC e Sessão BFF
+## 🔐 2. Fluxo de identidade pelo Shell
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor User as Usuário / Aluno
-    participant Web as React Web (apps/web)
-    participant API as NestJS BFF (apps/api)
-    participant KC as Keycloak IdP
-    participant DB as PostgreSQL (Prisma)
+    actor User as Usuário
+    participant Shell as Shell
+    participant MFE as MFE /schedules
+    participant API as NestJS da Agenda
+    participant DB as PostgreSQL
 
-    User->>Web: Clica em "Continuar com Keycloak"
-    Web->>API: Redireciona para GET /api/v1/auth/login?returnTo=/tasks
-    API->>KC: Gera State + PKCE Code Challenge e Redireciona
-    User->>KC: Autentica com credenciais (admin / aluno)
-    KC->>API: Redireciona para GET /api/v1/auth/callback?code=...&state=...
-    API->>KC: Troca Code + Code Verifier por Tokens OIDC
-    KC-->>API: Retorna ID Token, Access Token e Sub
-    API->>DB: Sincroniza UserProfile e cria Session opaca
-    API-->>Web: Define Cookie HttpOnly (appstart_session) e Redireciona para /tasks
-    Web->>API: GET /api/v1/auth/me (Cookie incluso)
-    API-->>Web: Retorna dados seguros do perfil (id, name, email, role)
+    User->>Shell: acessa /schedules
+    Shell-->>User: valida sessão e hospeda MFE
+    MFE->>Shell: GET /api/v1/auth/me (cookie)
+    Shell-->>MFE: identidade, papel e cargos
+    MFE->>API: requisição /api/v1/schedules/* (cookie)
+    API->>Shell: GET /api/v1/auth/me (cookie ou Authorization)
+    Shell-->>API: identidade, papel e cargos
+    API->>DB: executa regra de domínio
+    API-->>MFE: resposta ou ProblemDetails
 ```
 
 ---
@@ -189,12 +193,12 @@ O **atendimento remoto** (US-10, DS-48/DS-49) usa a mesma rota. A modalidade é 
 | :--- | :--- | :--- | :--- | :--- |
 | `GET` | `/health/live` | Público | - | Verificação de processo vivo (*liveness*) |
 | `GET` | `/health/ready` | Público | - | Verificação de prontidão com banco (*readiness*) |
-| `GET` | `/api/v1/auth/login` | Público | - | Inicia fluxo OIDC no Keycloak |
-| `GET` | `/api/v1/auth/callback` | Público | - | Processa retorno do Keycloak e emite sessão |
-| `GET` | `/api/v1/auth/me` | Sessão | `USER` | Consulta perfil e sessão ativa do usuário |
-| `GET` | `/api/v1/auth/account` | Sessão | `USER` | Redireciona para o Console de Conta do Keycloak |
-| `POST` | `/api/v1/auth/logout` | Sessão + CSRF | `USER` | Revoga a sessão local ativa |
-| `POST` | `/api/v1/auth/logout-all` | Sessão + CSRF | `USER` | Revoga todas as sessões do usuário |
+| `GET` | `/api/v1/auth/login` | Shell | - | Externo ao módulo: inicia fluxo OIDC no Shell |
+| `GET` | `/api/v1/auth/callback` | Shell | - | Externo ao módulo: processa retorno do Keycloak |
+| `GET` | `/api/v1/auth/me` | Shell | `USER` | Fonte de identidade consultada pelo `ShellAuthGuard` |
+| `GET` | `/api/v1/auth/account` | Shell | `USER` | Externo ao módulo: redireciona ao console de conta |
+| `POST` | `/api/v1/auth/logout` | Shell | `USER` | Externo ao módulo: revoga a sessão do Shell |
+| `POST` | `/api/v1/auth/logout-all` | Shell | `USER` | Externo ao módulo: revoga todas as sessões do Shell |
 | `GET` | `/api/v1/admin/access-check` | Sessão | `ADMIN` | Verificação de privilégios administrativos |
 | `GET` | `/api/v1/users` | Sessão | `ADMIN` | Listagem paginada e filtrada de usuários |
 | `POST` | `/api/v1/users` | Sessão + CSRF | `ADMIN` | Provisiona novo usuário no Keycloak |

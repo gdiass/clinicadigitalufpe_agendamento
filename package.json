@@ -1,8 +1,8 @@
 {
-  "name": "appstart mfe",
+  "name": "@clinicadigital/agenda",
   "private": true,
   "version": "0.1.0",
-  "description": "Template AppStart MFE com setup local e scaffolding guiado para projetos derivados.",
+  "description": "Módulo MFE + API de Agendamento da Clínica Digital UFPE.",
   "packageManager": "pnpm@9.12.3",
   "engines": {
     "node": ">=24",

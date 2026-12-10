@@ -1,45 +1,37 @@
-# Arquitetura alvo do AppStart
+# Arquitetura do módulo de Agendamento
 
 ## Visão geral
 
-O AppStart é um template acadêmico high-opinionated. Ele existe para remover decisões estruturais dos alunos e manter o foco em domínio, testes e evolução do sistema.
+Este repositório é um módulo da plataforma Clínica Digital: combina um MFE de agenda com uma API independente de domínio. O Shell é o ponto de entrada do usuário e continua responsável por identidade, sessão e composição da interface.
 
 ## Componentes principais
 
 ```text
 apps/
-├── api/     -> NestJS + Prisma + BFF de autenticação
-└── web/     -> React/Vite
+├── api/     -> NestJS + Prisma + regras de agendamento
+└── web/     -> React/Vite + Module Federation
 
 infra local:
-- PostgreSQL
-- Keycloak
+- PostgreSQL do módulo
+- Shell externo
+- microsserviço Cadastro
+- provedor Telessaúde
 ```
 
 ## Diagrama alvo
 
 ```text
-┌────────────┐
-│  Browser   │
-└─────┬──────┘
-      │
-      ▼
-┌────────────┐
-│ React Web  │
-└─────┬──────┘
-      │ /api
-      ▼
-┌─────────────────────┐
-│ NestJS API / BFF    │
-│ - sessão local      │
-│ - RBAC              │
-│ - ownership         │
-└─────┬─────────┬─────┘
-      │         │
-      ▼         ▼
-┌──────────┐  ┌────────────┐
-│Keycloak  │  │ PostgreSQL │
-└──────────┘  └────────────┘
+Browser -> Shell (/schedules)
+           |- sessão/cargos
+           `- MFE React
+                 |
+                 v
+           NestJS API
+                 |
+                 +--> PostgreSQL
+                 +--> Shell /auth/me
+                 +--> Cadastro
+                 `--> Telessaúde
 ```
 
 ## Decisões estruturais
@@ -53,17 +45,19 @@ infra local:
 - Migrations são versionadas e executadas por script do template.
 
 ### Identidade
-- Keycloak é o provedor padrão.
-- O backend medeia o fluxo de autenticação.
-- O frontend não depende de armazenar tokens OIDC.
+- O Shell é a fonte de verdade da autenticação.
+- O Keycloak não é configurado nem operado por este módulo.
+- O backend não possui fluxo local de login, callback ou sessão.
 
 ### Sessão
-- A aplicação mantém sessão local opaca por cookie `HttpOnly`.
-- O cookie é a interface principal de autenticação usada pelo frontend.
+- O cookie é emitido e administrado pelo Shell.
+- O MFE envia `credentials: 'include'` nas chamadas.
+- Cada requisição protegida é validada pela API consultando `/api/v1/auth/me` no Shell.
 
 ### Autorização
-- Papéis básicos vêm do provedor de identidade.
-- Regras finas continuam no domínio da aplicação.
+- O Shell envia identidade, papel e cargos.
+- A Agenda traduz cargos em `RECEPCAO` ou `PROFISSIONAL`.
+- Regras de domínio, estados e autorização ficam na API.
 
 ## Princípio pedagógico
 
@@ -80,4 +74,4 @@ O aluno não precisa responder logo no início:
 
 ## Estado da implementação
 
-A infraestrutura Docker de PostgreSQL + Keycloak, o provisionamento inicial de identidade, a API/BFF OIDC e a sessão local opaca já estão disponíveis. A integração visual do frontend e os módulos funcionais restantes continuam como partes incrementais da arquitetura alvo.
+O módulo possui MFE, API, PostgreSQL, validação pelo Shell, perfis de recepção/profissional e integrações substituíveis para Cadastro e Telessaúde. O Shell continua responsável pelo Keycloak e pela sessão.
